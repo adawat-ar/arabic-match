@@ -1,6 +1,6 @@
 {
   "name": "arabic-match",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "تطبيع النص العربي ومطابقته بتسامح مع الأخطاء الإملائية — Arabic text normalization and fuzzy matching",
   "type": "module",
   "main": "./dist/index.cjs",
