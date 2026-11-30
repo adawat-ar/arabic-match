@@ -66,6 +66,7 @@ export function normalize(text: unknown, options?: NormalizeOptions): string;
 export function removeDiacritics(text: unknown): string;
 export function removeTatweel(text: unknown): string;
 export function normalizeDigits(text: unknown): string;
+export function toArabicDigits(text: unknown, options?: { persian?: boolean; separators?: boolean }): string;
 export function isArabic(text: unknown): boolean;
 export interface HighlightPart { text: string; match: boolean; }
 export function highlight(text: string, query: string, options?: MatchOptions & { fuzzy?: boolean }): HighlightPart[];
@@ -80,6 +81,7 @@ export function search<T extends Candidate>(query: string, candidates: T[], opti
 
 declare const _default: {
   highlight: typeof highlight;
+  toArabicDigits: typeof toArabicDigits;
   highlightHTML: typeof highlightHTML;
   normalize: typeof normalize;
   removeDiacritics: typeof removeDiacritics;

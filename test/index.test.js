@@ -212,3 +212,20 @@ test('الهمزة في آخر الكلمة', () => {
   assert.equal(distance('سما', 'سماء', { confusable: true }), 0.5);
   assert.ok(!isMatch('ما', 'ماء'));   // الكلمات القصيرة جداً لازم تطابق بالضبط
 });
+
+// ---------- الإصدار 0.4.0 ----------
+import { toArabicDigits } from '../src/index.js';
+
+test('toArabicDigits: الأرقام الغربية ← العربية', () => {
+  assert.equal(toArabicDigits('عام 2026'), 'عام ٢٠٢٦');
+  assert.equal(toArabicDigits('2026', { persian: true }), '۲۰۲۶');
+  assert.equal(toArabicDigits('3.5 و 1,000'), '٣.٥ و ١,٠٠٠');
+  assert.equal(toArabicDigits('3.5 و 1,000', { separators: true }), '٣٫٥ و ١٬٠٠٠');
+  assert.equal(toArabicDigits('نص بدون أرقام'), 'نص بدون أرقام');
+  assert.equal(toArabicDigits(null), '');
+});
+
+test('الذهاب والرجوع بين الأرقام', () => {
+  assert.equal(normalizeDigits(toArabicDigits('3.5 1,000', { separators: true })), '3.5 1,000');
+  assert.equal(normalizeDigits('٢٠٢٦'), '2026');
+});

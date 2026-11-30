@@ -93,7 +93,22 @@ function removeTatweel(text) {
 
 /** يحوّل الأرقام العربية والفارسية للأرقام الغربية: ٢٠٢٦ -> 2026 */
 function normalizeDigits(text) {
-  return toWesternDigits(String(text ?? ''));
+  return toWesternDigits(String(text ?? '')).replace(/(\d)٫(?=\d)/g, '$1.').replace(/(\d)٬(?=\d)/g, '$1,');
+}
+
+/**
+ * يحوّل الأرقام الغربية للأرقام العربية: 2026 -> ٢٠٢٦
+ * options.persian: true للأرقام الفارسية (۲۰۲۶)
+ * options.separators: true يحوّل الفاصلة العشرية ٣٫٥ وفاصل الآلاف ١٬٠٠٠ بين الأرقام
+ */
+function toArabicDigits(text, options = {}) {
+  const set = options.persian ? PERSIAN_DIGITS : ARABIC_DIGITS;
+  let s = String(text ?? '').replace(/[0-9]/g, d => set[d]);
+  if (options.separators) {
+    const D = '[' + set + ']';
+    s = s.replace(new RegExp('(' + D + ')\\.(?=' + D + ')', 'g'), '$1٫').replace(new RegExp('(' + D + '),(?=' + D + ')', 'g'), '$1٬');
+  }
+  return s;
 }
 
 /** هل النص يحتوي حروف عربية؟ */
@@ -392,6 +407,6 @@ function highlightHTML(text, query, options = {}) {
 }
 
 
-const api = { normalize, removeDiacritics, removeTatweel, normalizeDigits, isArabic, fixKeyboard, areConfusable, distance, similarity, findBest, isMatch, search, highlight, highlightHTML };
+const api = { normalize, removeDiacritics, removeTatweel, normalizeDigits, toArabicDigits, isArabic, fixKeyboard, areConfusable, distance, similarity, findBest, isMatch, search, highlight, highlightHTML };
 module.exports = api;
 module.exports.default = api;

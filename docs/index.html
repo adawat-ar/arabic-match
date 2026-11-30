@@ -66,6 +66,7 @@
     <button role="tab" aria-selected="false" data-tab="search">البحث</button>
     <button role="tab" aria-selected="false" data-tab="hl">التظليل</button>
     <button role="tab" aria-selected="false" data-tab="kb">الكيبورد الغلط</button>
+    <button role="tab" aria-selected="false" data-tab="dg">الأرقام</button>
   </div>
 
   <section class="card" id="norm">
@@ -143,6 +144,14 @@
       <button data-kb="ثةشهم">ثةشهم</button>
       <button data-kb="لخخلمث">لخخلمث</button>
     </div>
+  </section>
+
+  <section class="card" id="dg" hidden>
+    <label for="dgin">اكتب أرقام بأي شكل</label>
+    <input type="text" id="dgin" value="السعر 3.5 ريال، والعدد 1,250 حبة، عام ٢٠٢٦">
+    <div class="opts"><label><input type="checkbox" id="dgsep" checked>تحويل الفواصل (٣٫٥ و ١٬٢٥٠)</label></div>
+    <label style="margin-top:14px">بالأرقام العربية</label><div class="out" id="dgar" style="margin-top:0"></div>
+    <label style="margin-top:14px">بالأرقام الغربية</label><div class="out" id="dgen" style="margin-top:0"></div>
   </section>
 
   <section class="why">
@@ -255,7 +264,22 @@ function removeTatweel(text) {
 
 /** يحوّل الأرقام العربية والفارسية للأرقام الغربية: ٢٠٢٦ -> 2026 */
 function normalizeDigits(text) {
-  return toWesternDigits(String(text ?? ''));
+  return toWesternDigits(String(text ?? '')).replace(/(\d)٫(?=\d)/g, '$1.').replace(/(\d)٬(?=\d)/g, '$1,');
+}
+
+/**
+ * يحوّل الأرقام الغربية للأرقام العربية: 2026 -> ٢٠٢٦
+ * options.persian: true للأرقام الفارسية (۲۰۲۶)
+ * options.separators: true يحوّل الفاصلة العشرية ٣٫٥ وفاصل الآلاف ١٬٠٠٠ بين الأرقام
+ */
+function toArabicDigits(text, options = {}) {
+  const set = options.persian ? PERSIAN_DIGITS : ARABIC_DIGITS;
+  let s = String(text ?? '').replace(/[0-9]/g, d => set[d]);
+  if (options.separators) {
+    const D = '[' + set + ']';
+    s = s.replace(new RegExp('(' + D + ')\\.(?=' + D + ')', 'g'), '$1٫').replace(new RegExp('(' + D + '),(?=' + D + ')', 'g'), '$1٬');
+  }
+  return s;
 }
 
 /** هل النص يحتوي حروف عربية؟ */
@@ -554,7 +578,7 @@ function highlightHTML(text, query, options = {}) {
 }
 
 
-const ArabicMatch = { normalize, removeDiacritics, removeTatweel, normalizeDigits, isArabic, fixKeyboard, areConfusable, distance, similarity, findBest, isMatch, search, highlight, highlightHTML };
+const ArabicMatch = { normalize, removeDiacritics, removeTatweel, normalizeDigits, toArabicDigits, isArabic, fixKeyboard, areConfusable, distance, similarity, findBest, isMatch, search, highlight, highlightHTML };
 
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -562,7 +586,7 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&
 // التبويبات
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  ['norm', 'match', 'search', 'hl', 'kb'].forEach(id => $(id).hidden = id !== b.dataset.tab);
+  ['norm', 'match', 'search', 'hl', 'kb', 'dg'].forEach(id => $(id).hidden = id !== b.dataset.tab);
 });
 
 // التطبيع
@@ -611,6 +635,13 @@ function runKb() { $('kbout').textContent = ArabicMatch.fixKeyboard($('kbin').va
 $('kbin').oninput = runKb;
 document.querySelectorAll('[data-kb]').forEach(b => b.onclick = () => { $('kbin').value = b.dataset.kb; runKb(); });
 runKb();
+
+// الأرقام
+function runDg() {
+  $('dgar').textContent = ArabicMatch.toArabicDigits($('dgin').value, { separators: $('dgsep').checked }) || '—';
+  $('dgen').textContent = ArabicMatch.normalizeDigits($('dgin').value) || '—';
+}
+$('dgin').oninput = runDg; $('dgsep').onchange = runDg; runDg();
 
 $('copy').onclick = () => { try { navigator.clipboard.writeText('npm install arabic-match'); $('copy').textContent = 'تم'; setTimeout(() => $('copy').textContent = 'نسخ', 1200); } catch (e) {} };
 </script>
