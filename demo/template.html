@@ -62,6 +62,7 @@
     <button role="tab" aria-selected="true" data-tab="norm">التطبيع</button>
     <button role="tab" aria-selected="false" data-tab="match">المطابقة</button>
     <button role="tab" aria-selected="false" data-tab="search">البحث</button>
+    <button role="tab" aria-selected="false" data-tab="kb">الكيبورد الغلط</button>
   </div>
 
   <section class="card" id="norm">
@@ -83,6 +84,10 @@
       <button data-a="أندونيسيا" data-b="إندونيسيا">أندونيسيا / إندونيسيا</button>
       <button data-a="قطر" data-b="قطن">قطر / قطن</button>
       <button data-a="جدة" data-b="الرياض">جدة / الرياض</button>
+      <button data-a="ظابط" data-b="ضابط">ظابط / ضابط</button>
+      <button data-a="عبدالله" data-b="عبد الله">عبدالله / عبد الله</button>
+      <button data-a="بالرياض" data-b="الرياض">بالرياض / الرياض</button>
+      <button data-a="hgvdhq" data-b="الرياض">hgvdhq / الرياض</button>
     </div>
   </section>
 
@@ -111,11 +116,27 @@
     <ul class="res" id="sout"></ul>
   </section>
 
+  <section class="card" id="kb" hidden>
+    <label for="kbin">اكتب وأنت ناسي تحوّل اللغة</label>
+    <input type="text" id="kbin" value="hgsghl ugd;l">
+    <div class="out" id="kbout"></div>
+    <div class="examples">أمثلة:
+      <button data-kb="hgvdhq">hgvdhq</button>
+      <button data-kb="lvpfh">lvpfh</button>
+      <button data-kb="ثةشهم">ثةشهم</button>
+      <button data-kb="لخخلمث">لخخلمث</button>
+    </div>
+  </section>
+
   <section class="why">
     <div><h3>الهمزات والتاء المربوطة</h3><p>أ إ آ تصير ا، وة تصير ه، وى تصير ي، عشان الناس تكتب بطرق مختلفة.</p></div>
     <div><h3>التشكيل والتطويل</h3><p>يشيل الحركات والشدّة والتطويل اللي تخرب البحث.</p></div>
     <div><h3>الأخطاء الإملائية</h3><p>يقبل حرف أو حرفين غلط في الكلمات الطويلة، ويرفض الغلط في الكلمات القصيرة.</p></div>
     <div><h3>الأرقام العربية</h3><p>٢٠٢٦ و۲۰۲۶ و2026 كلها نفس الرقم.</p></div>
+    <div><h3>الكيبورد الغلط</h3><p>hgvdhq يفهمها "الرياض"، وثةشهم يفهمها "email".</p></div>
+    <div><h3>الحروف المتشابهة</h3><p>ض وظ، وذ وز، وث وس تنحسب نص خطأ، عشان "ظابط" تطابق "ضابط".</p></div>
+    <div><h3>الأسماء المركّبة</h3><p>عبدالله وعبد الله، وأبو محمد وابومحمد، نفس الاسم.</p></div>
+    <div><h3>الحروف قبل "ال"</h3><p>بالرياض والرياض وللمدرسة تلقى الكلمة الأصلية.</p></div>
   </section>
 
   <footer>مفتوح المصدر برخصة MIT</footer>
@@ -130,7 +151,7 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&
 // التبويبات
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  ['norm', 'match', 'search'].forEach(id => $(id).hidden = id !== b.dataset.tab);
+  ['norm', 'match', 'search', 'kb'].forEach(id => $(id).hidden = id !== b.dataset.tab);
 });
 
 // التطبيع
@@ -152,12 +173,12 @@ function runMatch() {
   const a = $('ma').value, b = $('mb').value;
   const r = ArabicMatch.findBest(a, [b]);
   const sim = Math.round(ArabicMatch.similarity(a, b) * 100);
-  const why = !r ? '' : r.exact ? 'تطابق كامل بعد التطبيع' : r.score === 1 ? 'الكلمة موجودة داخل الإجابة' : r.score === 2 ? 'الإجابة جزء من الكلمة' : `مع ${r.score - 2} خطأ إملائي`;
+  const why = !r ? '' : r.via === 'keyboard' ? 'الكيبورد كان على اللغة الغلط' : r.via === 'prefix' ? 'بعد حذف الحرف اللي قبل "ال"' : r.exact ? 'تطابق كامل بعد التطبيع' : r.score === 1 ? 'الكلمة موجودة داخل الإجابة' : r.score === 2 ? 'الإجابة جزء من الكلمة' : (r.score - 3 === 0.5 ? 'مع حرف متشابه' : 'مع أخطاء إملائية بسيطة');
   $('mout').className = 'verdict ' + (r ? 'ok' : 'no');
-  $('mout').innerHTML = `<span>${r ? 'متطابقة' : 'غير متطابقة'}</span><small>${why ? esc(why) + ' · ' : ''}التشابه ${sim}%</small>`;
+  $('mout').innerHTML = `<span>${r ? 'متطابقة' : 'غير متطابقة'}</span><small>${esc(why)}${r && r.via ? '' : (why ? ' · ' : '') + 'التشابه ' + sim + '%'}</small>`;
 }
 $('ma').oninput = runMatch; $('mb').oninput = runMatch;
-document.querySelectorAll('.examples button').forEach(b => b.onclick = () => { $('ma').value = b.dataset.a; $('mb').value = b.dataset.b; runMatch(); });
+document.querySelectorAll('.examples button[data-a]').forEach(b => b.onclick = () => { $('ma').value = b.dataset.a; $('mb').value = b.dataset.b; runMatch(); });
 runMatch();
 
 // البحث
@@ -167,6 +188,12 @@ function runSearch() {
   $('sout').innerHTML = r.length ? r.map(x => `<li>${esc(x.value)}<span>${x.score === 0 ? 'تطابق كامل' : x.score <= 2 ? 'جزئي' : 'تقريبي'}</span></li>`).join('') : '<li class="empty">ما فيه نتائج</li>';
 }
 $('sq').oninput = runSearch; $('slist').oninput = runSearch; runSearch();
+
+// الكيبورد
+function runKb() { $('kbout').textContent = ArabicMatch.fixKeyboard($('kbin').value) || '—'; }
+$('kbin').oninput = runKb;
+document.querySelectorAll('[data-kb]').forEach(b => b.onclick = () => { $('kbin').value = b.dataset.kb; runKb(); });
+runKb();
 
 $('copy').onclick = () => { try { navigator.clipboard.writeText('npm install arabic-match'); $('copy').textContent = 'تم'; setTimeout(() => $('copy').textContent = 'نسخ', 1200); } catch (e) {} };
 </script>

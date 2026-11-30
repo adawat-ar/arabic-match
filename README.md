@@ -4,6 +4,9 @@
 
 مكتبة JavaScript صغيرة ومفتوحة المصدر تخلي برنامجك يفهم إن **"أحمد"** و**"احمد"** و**"أحْمَد"** نفس الكلمة، وتقبل الأخطاء الإملائية البسيطة في البحث ومقارنة الإجابات.
 
+- تفهم **الكيبورد الغلط**: `hgvdhq` تصير "الرياض"
+- تتسامح مع **الحروف المتشابهة**: "ظابط" تطابق "ضابط"
+- تفهم **الأسماء المركّبة**: "عبدالله" = "عبد الله"
 - بدون أي مكتبات خارجية، وحجمها صغير
 - تشتغل في المتصفح وفي Node.js
 - فيها أنواع TypeScript
@@ -23,7 +26,7 @@ npm install arabic-match
 ## الاستخدام
 
 ```js
-import { normalize, isMatch, findBest, search } from 'arabic-match';
+import { normalize, isMatch, findBest, search, fixKeyboard } from 'arabic-match';
 
 normalize('قَالَ مُصْطَفَى: المـــدرسة ٢٠٢٦');
 // 'قال مصطفي المدرسه 2026'
@@ -31,6 +34,13 @@ normalize('قَالَ مُصْطَفَى: المـــدرسة ٢٠٢٦');
 isMatch('مدرسه', 'مدرسة');         // true
 isMatch('برشلونا', 'برشلونة');     // true  (خطأ حرف واحد)
 isMatch('قطر', 'قطن');             // false (الكلمات القصيرة لازم تطابق بالضبط)
+isMatch('ظابط', 'ضابط');           // true  (ض وظ حروف متشابهة)
+isMatch('hgvdhq', 'الرياض');       // true  (الكيبورد كان على الإنجليزي)
+isMatch('عبدالله', 'عبد الله');    // true
+isMatch('بالرياض', 'الرياض');      // true
+
+fixKeyboard('hgvdhq');             // 'الرياض'
+fixKeyboard('ثةشهم');              // 'email'
 
 findBest('امريكا', [
   { value: 'الهند' },
@@ -57,7 +67,9 @@ const { normalize } = require('arabic-match');
 | `findBest(query, candidates, options?)` | تلقى أقرب عنصر للإجابة من قائمة (تدعم الأسماء البديلة) |
 | `search(query, candidates, options?)` | تصفّي قائمة وترتبها من الأقرب للأبعد |
 | `similarity(a, b)` | نسبة التشابه من 0 إلى 1 |
-| `distance(a, b)` | مسافة ليفنشتاين (عدد التعديلات بين نصين) |
+| `fixKeyboard(text, { to? })` | يصلّح النص اللي انكتب واللغة غلط: `'ar'` أو `'en'` أو `'auto'` |
+| `distance(a, b, { confusable? })` | مسافة ليفنشتاين. مع `confusable: true` الحرف المتشابه يُحسب نص خطأ |
+| `areConfusable(a, b)` | هل الحرفين من الحروف اللي تتلخبط؟ |
 | `removeDiacritics(text)` | تشيل التشكيل فقط |
 | `removeTatweel(text)` | تشيل التطويل فقط |
 | `normalizeDigits(text)` | ٠١٢ ← 012 |
@@ -89,6 +101,14 @@ const { normalize } = require('arabic-match');
 | `tolerance` | حسب الطول | عدد الأخطاء المسموحة: 0 للكلمات 3 حروف وأقل، 1 لين 6 حروف، 2 للأطول. تقدر تعطيه رقم أو دالة |
 | `ignoreAlone` | `[]` | كلمات عامة (مثل "مدينة") ما تنقبل لوحدها إلا إذا كانت الاسم كامل |
 | `allowTies` | `false` | إذا الإجابة طابقت عنصرين بنفس الدرجة، ترجع `null` عشان ما تحسب إجابة غامضة |
+| `keyboard` | `true` | تجرب الإجابة كأنها انكتبت واللغة غلط في الكيبورد |
+| `prefixes` | `true` | تجرب الإجابة بدون الحروف اللي قبل "ال" (بالرياض، والرياض، للمدرسة) |
+
+النتيجة فيها `via` يقول لك كيف تطابقت: `'keyboard'` أو `'prefix'` أو `null`.
+
+### الحروف المتشابهة
+
+تبديل حرف بشبيهه يُحسب **نص خطأ**: ض/ظ، ذ/ز، ذ/د، ث/س، ث/ت، ص/س، ط/ت، ق/غ، ح/ه. وعشان كذا الكلمة القصيرة (3 حروف) تقبل حرف شبيه واحد، بس ما تقبل أي خطأ ثاني.
 
 ### درجة المطابقة `score`
 
@@ -97,7 +117,9 @@ const { normalize } = require('arabic-match');
 | 0 | تطابق كامل بعد التطبيع |
 | 1 | الاسم موجود داخل الإجابة |
 | 2 | الإجابة جزء من الاسم |
-| 3+ | تطابق مع أخطاء إملائية (3 = خطأ واحد، 4 = خطأين) |
+| 3+ | تطابق مع أخطاء إملائية (3.5 = حرف متشابه، 4 = خطأ واحد، 5 = خطأين) |
+
+وإذا تطابقت عن طريق الكيبورد الغلط أو حذف حرف قبل "ال"، تنضاف 1 على الدرجة.
 
 ## المساهمة
 
@@ -118,7 +140,7 @@ MIT، استخدمها في أي مشروع حتى التجاري.
 
 ## English
 
-**arabic-match** is a tiny, dependency-free library for normalizing Arabic text and matching it with tolerance for common spelling variations and typos. It treats أحمد / احمد / أحْمَد as the same word, unifies hamza forms, ta marbuta, alef maqsura, strips diacritics and tatweel, converts Arabic-Indic digits, and provides fuzzy matching (`isMatch`, `findBest`, `search`) built on Levenshtein distance with length-aware tolerance. Works in browsers and Node.js, ships ESM + CommonJS + TypeScript types.
+**arabic-match** is a tiny, dependency-free library for normalizing Arabic text and matching it with tolerance for common spelling variations and typos. It treats أحمد / احمد / أحْمَد as the same word, fixes text typed with the wrong keyboard layout (`hgvdhq` → الرياض), weights commonly confused letters (ض/ظ, ذ/ز, ث/س) as half an edit, handles compound names (عبدالله = عبد الله) and prefixed words (بالرياض), unifies hamza forms, ta marbuta, alef maqsura, strips diacritics and tatweel, converts Arabic-Indic digits, and provides fuzzy matching (`isMatch`, `findBest`, `search`) built on Levenshtein distance with length-aware tolerance. Works in browsers and Node.js, ships ESM + CommonJS + TypeScript types.
 
 ```js
 import { normalize, isMatch } from 'arabic-match';

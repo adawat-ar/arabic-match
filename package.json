@@ -1,6 +1,6 @@
 {
   "name": "arabic-match",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "تطبيع النص العربي ومطابقته بتسامح مع الأخطاء الإملائية — Arabic text normalization and fuzzy matching",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -33,7 +33,9 @@
     "tashkeel",
     "diacritics",
     "levenshtein",
-    "عربي"
+    "عربي",
+    "keyboard",
+    "keyboard-layout"
   ],
   "license": "MIT",
   "author": "Saad Alshamrani",
