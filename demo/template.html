@@ -66,6 +66,7 @@
     <button role="tab" aria-selected="false" data-tab="search">البحث</button>
     <button role="tab" aria-selected="false" data-tab="hl">التظليل</button>
     <button role="tab" aria-selected="false" data-tab="kb">الكيبورد الغلط</button>
+    <button role="tab" aria-selected="false" data-tab="dg">الأرقام</button>
   </div>
 
   <section class="card" id="norm">
@@ -145,6 +146,14 @@
     </div>
   </section>
 
+  <section class="card" id="dg" hidden>
+    <label for="dgin">اكتب أرقام بأي شكل</label>
+    <input type="text" id="dgin" value="السعر 3.5 ريال، والعدد 1,250 حبة، عام ٢٠٢٦">
+    <div class="opts"><label><input type="checkbox" id="dgsep" checked>تحويل الفواصل (٣٫٥ و ١٬٢٥٠)</label></div>
+    <label style="margin-top:14px">بالأرقام العربية</label><div class="out" id="dgar" style="margin-top:0"></div>
+    <label style="margin-top:14px">بالأرقام الغربية</label><div class="out" id="dgen" style="margin-top:0"></div>
+  </section>
+
   <section class="why">
     <div><h3>الهمزات والتاء المربوطة</h3><p>أ إ آ تصير ا، وة تصير ه، وى تصير ي، عشان الناس تكتب بطرق مختلفة.</p></div>
     <div><h3>التشكيل والتطويل</h3><p>يشيل الحركات والشدّة والتطويل اللي تخرب البحث.</p></div>
@@ -169,7 +178,7 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&
 // التبويبات
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  ['norm', 'match', 'search', 'hl', 'kb'].forEach(id => $(id).hidden = id !== b.dataset.tab);
+  ['norm', 'match', 'search', 'hl', 'kb', 'dg'].forEach(id => $(id).hidden = id !== b.dataset.tab);
 });
 
 // التطبيع
@@ -218,6 +227,13 @@ function runKb() { $('kbout').textContent = ArabicMatch.fixKeyboard($('kbin').va
 $('kbin').oninput = runKb;
 document.querySelectorAll('[data-kb]').forEach(b => b.onclick = () => { $('kbin').value = b.dataset.kb; runKb(); });
 runKb();
+
+// الأرقام
+function runDg() {
+  $('dgar').textContent = ArabicMatch.toArabicDigits($('dgin').value, { separators: $('dgsep').checked }) || '—';
+  $('dgen').textContent = ArabicMatch.normalizeDigits($('dgin').value) || '—';
+}
+$('dgin').oninput = runDg; $('dgsep').onchange = runDg; runDg();
 
 $('copy').onclick = () => { try { navigator.clipboard.writeText('npm install arabic-match'); $('copy').textContent = 'تم'; setTimeout(() => $('copy').textContent = 'نسخ', 1200); } catch (e) {} };
 </script>

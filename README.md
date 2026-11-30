@@ -27,7 +27,7 @@ npm install arabic-match
 ## الاستخدام
 
 ```js
-import { normalize, isMatch, findBest, search, fixKeyboard } from 'arabic-match';
+import { normalize, isMatch, findBest, search, fixKeyboard, toArabicDigits } from 'arabic-match';
 
 normalize('قَالَ مُصْطَفَى: المـــدرسة ٢٠٢٦');
 // 'قال مصطفي المدرسه 2026'
@@ -42,6 +42,8 @@ isMatch('بالرياض', 'الرياض');      // true
 
 fixKeyboard('hgvdhq');             // 'الرياض'
 fixKeyboard('ثةشهم');              // 'email'
+
+toArabicDigits('عام 2026');        // 'عام ٢٠٢٦'
 
 findBest('امريكا', [
   { value: 'الهند' },
@@ -95,7 +97,8 @@ const { normalize } = require('arabic-match');
 | `areConfusable(a, b)` | هل الحرفين من الحروف اللي تتلخبط؟ |
 | `removeDiacritics(text)` | تشيل التشكيل فقط |
 | `removeTatweel(text)` | تشيل التطويل فقط |
-| `normalizeDigits(text)` | ٠١٢ ← 012 |
+| `normalizeDigits(text)` | ٠١٢ ← 012 (والفاصلة العشرية ٫ ← .) |
+| `toArabicDigits(text, options?)` | 012 ← ٠١٢. مع `{ persian: true }` للأرقام الفارسية، و`{ separators: true }` للفاصلة العشرية ٣٫٥ وفاصل الآلاف ١٬٠٠٠ |
 | `isArabic(text)` | هل النص فيه حروف عربية؟ |
 
 ### خيارات `normalize`
