@@ -54,8 +54,8 @@ export interface MatchResult<T extends Candidate = Candidate> {
   /** 0 تطابق كامل، 1 الاسم داخل الإجابة، 2 الإجابة جزء من الاسم، 3+ أخطاء إملائية */
   score: number;
   exact: boolean;
-  /** كيف تطابقت: 'keyboard' (الكيبورد الغلط)، 'prefix' (حرف قبل "ال")، أو null */
-  via: 'keyboard' | 'prefix' | null;
+  /** كيف تطابقت: 'keyboard' (الكيبورد الغلط)، 'prefix' (حرف قبل "ال")، 'transliteration' (اسم لاتيني مقابل عربي)، أو null */
+  via: 'keyboard' | 'prefix' | 'transliteration' | null;
 }
 
 export interface SearchOptions {
@@ -73,6 +73,10 @@ export function removeTatweel(text: unknown): string;
 export function normalizeDigits(text: unknown): string;
 export function toArabicDigits(text: unknown, options?: { persian?: boolean; separators?: boolean }): string;
 export function isArabic(text: unknown): boolean;
+/** كم يبعد اسم مكتوب بحروف لاتينية عن اسم عربي (0 = نفس الاسم) */
+export function translitDistance(latin: string, arabic: string): number;
+/** هل الاسم اللاتيني هو نفس الاسم العربي؟ */
+export function isSameName(latin: string, arabic: string, options?: { threshold?: number }): boolean;
 export interface HighlightPart { text: string; match: boolean; }
 export function highlight(text: string, query: string, options?: MatchOptions & { fuzzy?: boolean }): HighlightPart[];
 export function highlightHTML(text: string, query: string, options?: MatchOptions & { fuzzy?: boolean; tag?: string }): string;
@@ -85,6 +89,8 @@ export function isMatch(a: string, b: string, options?: MatchOptions): boolean;
 export function search<T extends Candidate>(query: string, candidates: T[], options?: SearchOptions): Omit<MatchResult<T>, 'exact'>[];
 
 declare const _default: {
+  translitDistance: typeof translitDistance;
+  isSameName: typeof isSameName;
   highlight: typeof highlight;
   toArabicDigits: typeof toArabicDigits;
   highlightHTML: typeof highlightHTML;

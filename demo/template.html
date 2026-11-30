@@ -99,6 +99,8 @@
       <button data-a="hgvdhq" data-b="الرياض">hgvdhq / الرياض</button>
       <button data-a="محمد" data-b="محمود" data-names="1">محمد / محمود (أسماء)</button>
       <button data-a="اسامه" data-b="أسامة" data-names="1">اسامه / أسامة (أسماء)</button>
+      <button data-a="Mohammed" data-b="محمد" data-names="1">Mohammed / محمد (أسماء)</button>
+      <button data-a="Hassan" data-b="حسين" data-names="1">Hassan / حسين (أسماء)</button>
     </div>
   </section>
 
@@ -215,7 +217,7 @@ function runMatch() {
   const a = $('ma').value, b = $('mb').value;
   const r = ArabicMatch.findBest(a, [b], { names: $('mnames').checked });
   const sim = Math.round(ArabicMatch.similarity(a, b) * 100);
-  const why = !r ? '' : r.via === 'keyboard' ? 'الكيبورد كان على اللغة الغلط' : r.via === 'prefix' ? 'بعد حذف الحرف اللي قبل "ال"' : r.exact ? 'تطابق كامل بعد التطبيع' : r.score === 1 ? 'الكلمة موجودة داخل الإجابة' : r.score === 2 ? 'الإجابة جزء من الكلمة' : (r.score - 3 === 0.5 ? 'مع حرف متشابه' : 'مع أخطاء إملائية بسيطة');
+  const why = !r ? '' : r.via === 'keyboard' ? 'الكيبورد كان على اللغة الغلط' : r.via === 'prefix' ? 'بعد حذف الحرف اللي قبل "ال"' : r.via === 'transliteration' ? 'نفس الاسم بالحروف اللاتينية' : r.exact ? 'تطابق كامل بعد التطبيع' : r.score === 1 ? 'الكلمة موجودة داخل الإجابة' : r.score === 2 ? 'الإجابة جزء من الكلمة' : (r.score - 3 === 0.5 ? 'مع حرف متشابه' : 'مع أخطاء إملائية بسيطة');
   $('mout').className = 'verdict ' + (r ? 'ok' : 'no');
   $('mout').innerHTML = `<span>${r ? 'متطابقة' : 'غير متطابقة'}</span><small>${esc(why)}${r && r.via ? '' : (why ? ' · ' : '') + 'التشابه ' + sim + '%'}</small>`;
 }
