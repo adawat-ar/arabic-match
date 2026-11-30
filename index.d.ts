@@ -1,0 +1,78 @@
+export interface NormalizeOptions {
+  /** إزالة التشكيل (افتراضي: true) */
+  diacritics?: boolean;
+  /** إزالة التطويل (افتراضي: true) */
+  tatweel?: boolean;
+  /** أ إ آ ٱ ← ا (افتراضي: true) */
+  alef?: boolean;
+  /** ة ← ه (افتراضي: true) */
+  taMarbuta?: boolean;
+  /** ى ← ي (افتراضي: true) */
+  alefMaqsura?: boolean;
+  /** ؤ ← و ، ئ ← ي (افتراضي: true) */
+  hamza?: boolean;
+  /** ک ← ك ، ی ← ي (افتراضي: true) */
+  persian?: boolean;
+  /** ٠١٢ ← 012 (افتراضي: true) */
+  digits?: boolean;
+  /** إزالة الرموز وعلامات الترقيم (افتراضي: true) */
+  punctuation?: boolean;
+  /** تصغير الحروف اللاتينية (افتراضي: true) */
+  lowercase?: boolean;
+  /** دمج المسافات (افتراضي: true) */
+  spaces?: boolean;
+  /** حذف "ال" التعريف (افتراضي: false) */
+  article?: boolean;
+}
+
+export type Candidate = string | { value: string; aliases?: string[]; [key: string]: unknown };
+
+export interface MatchOptions {
+  /** عدد الأخطاء المسموحة: رقم ثابت أو دالة حسب طول الكلمة */
+  tolerance?: number | ((length: number) => number);
+  /** كلمات عامة ما تنقبل لوحدها إلا إذا كانت الاسم كامل */
+  ignoreAlone?: string[];
+  /** قبول الإجابة حتى لو طابقت أكثر من عنصر بنفس الدرجة */
+  allowTies?: boolean;
+  normalizeOptions?: NormalizeOptions;
+}
+
+export interface MatchResult<T extends Candidate = Candidate> {
+  value: string;
+  item: T;
+  index: number;
+  /** 0 تطابق كامل، 1 الاسم داخل الإجابة، 2 الإجابة جزء من الاسم، 3+ أخطاء إملائية */
+  score: number;
+  exact: boolean;
+}
+
+export interface SearchOptions {
+  tolerance?: number | ((length: number) => number);
+  normalizeOptions?: NormalizeOptions;
+  limit?: number;
+}
+
+export function normalize(text: unknown, options?: NormalizeOptions): string;
+export function removeDiacritics(text: unknown): string;
+export function removeTatweel(text: unknown): string;
+export function normalizeDigits(text: unknown): string;
+export function isArabic(text: unknown): boolean;
+export function distance(a: string, b: string): number;
+export function similarity(a: string, b: string, options?: NormalizeOptions): number;
+export function findBest<T extends Candidate>(query: string, candidates: T[], options?: MatchOptions): MatchResult<T> | null;
+export function isMatch(a: string, b: string, options?: MatchOptions): boolean;
+export function search<T extends Candidate>(query: string, candidates: T[], options?: SearchOptions): Omit<MatchResult<T>, 'exact'>[];
+
+declare const _default: {
+  normalize: typeof normalize;
+  removeDiacritics: typeof removeDiacritics;
+  removeTatweel: typeof removeTatweel;
+  normalizeDigits: typeof normalizeDigits;
+  isArabic: typeof isArabic;
+  distance: typeof distance;
+  similarity: typeof similarity;
+  findBest: typeof findBest;
+  isMatch: typeof isMatch;
+  search: typeof search;
+};
+export default _default;

@@ -1,0 +1,52 @@
+{
+  "name": "arabic-match",
+  "version": "0.1.0",
+  "description": "تطبيع النص العربي ومطابقته بتسامح مع الأخطاء الإملائية — Arabic text normalization and fuzzy matching",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./src/index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./src/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "src",
+    "dist",
+    "index.d.ts"
+  ],
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node --test",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "keywords": [
+    "arabic",
+    "normalize",
+    "normalization",
+    "fuzzy",
+    "search",
+    "match",
+    "tashkeel",
+    "diacritics",
+    "levenshtein",
+    "عربي"
+  ],
+  "license": "MIT",
+  "author": "Saad Alshamrani",
+  "engines": {
+    "node": ">=16"
+  },
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adawat-ar/arabic-match.git"
+  },
+  "homepage": "https://adawat-ar.github.io/arabic-match/",
+  "bugs": {
+    "url": "https://github.com/adawat-ar/arabic-match/issues"
+  }
+}

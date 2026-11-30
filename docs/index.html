@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>arabic-match — جرّب تطبيع النص العربي ومطابقته</title>
+<meta name="description" content="مكتبة مفتوحة المصدر لتطبيع النص العربي ومطابقته بتسامح مع الأخطاء الإملائية. جرّبها مباشرة في المتصفح.">
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --ink:#1c1c1a; --mute:#6b6b66; --line:#e4e3de; --acc:#0f7b6c; --acc2:#e6f4f1; --bad:#b4442c; --bad2:#fbecE8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --card:#1f1f1d; --ink:#ededea; --mute:#9a9a94; --line:#33332f; --acc:#3cc3ac; --acc2:#183a34; --bad:#ec8a73; --bad2:#3a211b; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font: 16px/1.7 "Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, sans-serif; }
+  .w { max-width: 880px; margin: 0 auto; padding: 32px 20px 60px; }
+  header h1 { font-size: 34px; margin: 0; letter-spacing: -.5px; direction: ltr; text-align: right; }
+  header p { color: var(--mute); margin: 6px 0 0; font-size: 18px; }
+  .install { display:flex; gap:8px; align-items:center; margin-top:18px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 14px; direction:ltr; }
+  .install code { flex:1; font: 15px ui-monospace, Menlo, Consolas, monospace; }
+  .install button, .tabs button { font: inherit; cursor: pointer; }
+  .install button { border:1px solid var(--line); background:var(--bg); color:var(--ink); border-radius:7px; padding:4px 12px; font-size:14px; }
+  .tabs { display:flex; gap:6px; margin: 30px 0 14px; border-bottom:1px solid var(--line); }
+  .tabs button { background:none; border:0; border-bottom:2px solid transparent; color:var(--mute); padding:10px 14px; font-size:16px; margin-bottom:-1px; }
+  .tabs button[aria-selected="true"] { color:var(--ink); border-color:var(--acc); font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  .card[hidden] { display:none; }
+  label { display:block; font-size:14px; color:var(--mute); margin: 0 0 6px; }
+  textarea, input[type=text] { width:100%; font: inherit; font-size:18px; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:10px 12px; }
+  textarea { min-height: 92px; resize: vertical; }
+  textarea:focus, input:focus { outline: 2px solid var(--acc); outline-offset: 1px; }
+  .out { margin-top:16px; background:var(--acc2); border-radius:9px; padding:12px 14px; font-size:18px; min-height:52px; word-break:break-word; }
+  .opts { display:flex; flex-wrap:wrap; gap:8px 16px; margin-top:14px; font-size:14px; }
+  .opts label { display:flex; gap:6px; align-items:center; margin:0; color:var(--ink); cursor:pointer; }
+  .row { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+  @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+  .verdict { margin-top:16px; border-radius:9px; padding:14px; font-size:20px; font-weight:600; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .verdict.ok { background:var(--acc2); color:var(--acc); }
+  .verdict.no { background:var(--bad2); color:var(--bad); }
+  .verdict small { font-weight:400; font-size:15px; color:var(--mute); }
+  .examples { margin-top:12px; font-size:14px; color:var(--mute); }
+  .examples button { font: inherit; font-size:14px; background:none; border:1px solid var(--line); color:var(--ink); border-radius:999px; padding:2px 10px; margin:4px 0 0 4px; cursor:pointer; }
+  ul.res { list-style:none; padding:0; margin:16px 0 0; }
+  ul.res li { display:flex; justify-content:space-between; padding:9px 12px; border-bottom:1px solid var(--line); font-size:18px; }
+  ul.res li span { color:var(--mute); font-size:14px; }
+  .empty { color:var(--mute); padding:10px 0; }
+  .why { margin-top:40px; display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+  @media (max-width: 600px) { .why { grid-template-columns: 1fr; } }
+  .why div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .why h3 { margin:0 0 4px; font-size:17px; }
+  .why p { margin:0; color:var(--mute); font-size:15px; }
+  footer { margin-top:40px; color:var(--mute); font-size:14px; text-align:center; }
+  footer a { color: var(--acc); }
+</style>
+</head>
+<body>
+<div class="w">
+  <header>
+    <h1>arabic-match</h1>
+    <p>مكتبة مفتوحة المصدر تخلي برنامجك يفهم إن "أحمد" و"احمد" و"أحْمَد" نفس الكلمة.</p>
+    <div class="install"><code>npm install arabic-match</code><button id="copy">نسخ</button></div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="norm">التطبيع</button>
+    <button role="tab" aria-selected="false" data-tab="match">المطابقة</button>
+    <button role="tab" aria-selected="false" data-tab="search">البحث</button>
+  </div>
+
+  <section class="card" id="norm">
+    <label for="ntext">اكتب أو الصق نص</label>
+    <textarea id="ntext">قَالَ مُصْطَفَى: إنّ المـــدرسة الجديدة في مدينة جدّة افتُتحت عام ٢٠٢٦!</textarea>
+    <div class="opts" id="nopts"></div>
+    <div class="out" id="nout"></div>
+  </section>
+
+  <section class="card" id="match" hidden>
+    <div class="row">
+      <div><label for="ma">الإجابة</label><input type="text" id="ma" value="السعوديه"></div>
+      <div><label for="mb">الكلمة الصحيحة</label><input type="text" id="mb" value="المملكة العربية السعودية"></div>
+    </div>
+    <div class="verdict" id="mout"></div>
+    <div class="examples">أمثلة:
+      <button data-a="مدرسه" data-b="مدرسة">مدرسه / مدرسة</button>
+      <button data-a="برشلونا" data-b="برشلونة">برشلونا / برشلونة</button>
+      <button data-a="أندونيسيا" data-b="إندونيسيا">أندونيسيا / إندونيسيا</button>
+      <button data-a="قطر" data-b="قطن">قطر / قطن</button>
+      <button data-a="جدة" data-b="الرياض">جدة / الرياض</button>
+    </div>
+  </section>
+
+  <section class="card" id="search" hidden>
+    <div class="row">
+      <div><label for="sq">ابحث</label><input type="text" id="sq" value="الدمّام"></div>
+      <div><label for="slist">القائمة (عنصر في كل سطر)</label><textarea id="slist">الرياض
+جدة
+مكة المكرمة
+المدينة المنورة
+الدمام
+الخبر
+الظهران
+الجبيل
+الأحساء
+الطائف
+تبوك
+أبها
+حائل
+بريدة
+نجران
+جازان
+ينبع
+القطيف</textarea></div>
+    </div>
+    <ul class="res" id="sout"></ul>
+  </section>
+
+  <section class="why">
+    <div><h3>الهمزات والتاء المربوطة</h3><p>أ إ آ تصير ا، وة تصير ه، وى تصير ي، عشان الناس تكتب بطرق مختلفة.</p></div>
+    <div><h3>التشكيل والتطويل</h3><p>يشيل الحركات والشدّة والتطويل اللي تخرب البحث.</p></div>
+    <div><h3>الأخطاء الإملائية</h3><p>يقبل حرف أو حرفين غلط في الكلمات الطويلة، ويرفض الغلط في الكلمات القصيرة.</p></div>
+    <div><h3>الأرقام العربية</h3><p>٢٠٢٦ و۲۰۲۶ و2026 كلها نفس الرقم.</p></div>
+  </section>
+
+  <footer>مفتوح المصدر برخصة MIT</footer>
+</div>
+
+<script>
+/**
+ * arabic-match
+ * تطبيع النص العربي ومطابقته بتسامح مع الأخطاء الإملائية.
+ * Arabic text normalization and fuzzy matching.
+ *
+ * MIT License
+ */
+
+// التشكيل والعلامات القرآنية والألف الخنجرية
+const DIACRITICS = /[ؐ-ًؚ-ٰٟۖ-ۜ۟-۪ۨ-ۭ]/g;
+const TATWEEL = /ـ/g;
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+const DEFAULTS = {
+  diacritics: true,   // إزالة التشكيل
+  tatweel: true,      // إزالة التطويل: مـــرحبا -> مرحبا
+  alef: true,         // أ إ آ ٱ -> ا
+  taMarbuta: true,    // ة -> ه
+  alefMaqsura: true,  // ى -> ي
+  hamza: true,        // ؤ -> و ، ئ -> ي
+  persian: true,      // ک -> ك ، ی -> ي ، گ -> ك
+  digits: true,       // ٠١٢ -> 012
+  punctuation: true,  // إزالة علامات الترقيم والرموز
+  lowercase: true,    // تصغير الحروف اللاتينية
+  spaces: true,       // دمج المسافات وقص الأطراف
+  article: false,     // حذف "ال" التعريف من بداية الكلمات
+};
+
+function toWesternDigits(s) {
+  let out = '';
+  for (const ch of s) {
+    let i = ARABIC_DIGITS.indexOf(ch);
+    if (i < 0) i = PERSIAN_DIGITS.indexOf(ch);
+    out += i < 0 ? ch : String(i);
+  }
+  return out;
+}
+
+/**
+ * يطبّع النص العربي عشان تصير الكتابات المختلفة لنفس الكلمة متساوية.
+ * normalize('أحمَد') === normalize('احمد')
+ */
+function normalize(text, options = {}) {
+  const o = { ...DEFAULTS, ...options };
+  let s = text == null ? '' : String(text);
+  if (o.diacritics) s = s.replace(DIACRITICS, '');
+  if (o.tatweel) s = s.replace(TATWEEL, '');
+  if (o.alef) s = s.replace(/[أإآٱ]/g, 'ا');
+  if (o.taMarbuta) s = s.replace(/ة/g, 'ه');
+  if (o.alefMaqsura) s = s.replace(/ى/g, 'ي');
+  if (o.hamza) s = s.replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
+  if (o.persian) s = s.replace(/ک/g, 'ك').replace(/[یۍې]/g, 'ي').replace(/گ/g, 'ك');
+  if (o.digits) s = toWesternDigits(s);
+  if (o.lowercase) s = s.toLowerCase();
+  if (o.punctuation) s = s.replace(/[^\p{L}\p{N}\s]/gu, ' ');
+  if (o.spaces) s = s.replace(/\s+/g, ' ').trim();
+  if (o.article) s = s.replace(/(^|\s)ال(?=\S{2,})/g, '$1');
+  return s;
+}
+
+/** يشيل التشكيل فقط: مُحَمَّد -> محمد */
+function removeDiacritics(text) {
+  return String(text ?? '').replace(DIACRITICS, '');
+}
+
+/** يشيل التطويل فقط: مـــرحبا -> مرحبا */
+function removeTatweel(text) {
+  return String(text ?? '').replace(TATWEEL, '');
+}
+
+/** يحوّل الأرقام العربية والفارسية للأرقام الغربية: ٢٠٢٦ -> 2026 */
+function normalizeDigits(text) {
+  return toWesternDigits(String(text ?? ''));
+}
+
+/** هل النص يحتوي حروف عربية؟ */
+function isArabic(text) {
+  return /[؀-ۿݐ-ݿࢠ-ࣿ]/.test(String(text ?? ''));
+}
+
+/** مسافة ليفنشتاين: عدد التعديلات (إضافة/حذف/تبديل حرف) بين نصين */
+function distance(a, b) {
+  a = [...String(a)]; b = [...String(b)];
+  if (a.join('') === b.join('')) return 0;
+  const m = a.length, n = b.length;
+  if (!m || !n) return Math.max(m, n);
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+
+/** نسبة التشابه بين نصين بعد التطبيع، من 0 إلى 1 */
+function similarity(a, b, options = {}) {
+  const x = normalize(a, { article: true, ...options });
+  const y = normalize(b, { article: true, ...options });
+  const len = Math.max([...x].length, [...y].length);
+  if (!len) return 1;
+  return 1 - distance(x, y) / len;
+}
+
+// كم خطأ إملائي نسمح فيه حسب طول الكلمة
+const defaultTolerance = len => (len <= 3 ? 0 : len <= 6 ? 1 : 2);
+
+/*
+ * درجة المطابقة (الأقل أفضل):
+ * 0 تطابق كامل، 1 الاسم موجود داخل الإجابة، 2 الإجابة جزء من الاسم،
+ * 3+ تطابق مع أخطاء إملائية، Infinity ما فيه تطابق
+ */
+function scorePair(n, toks, m, tol) {
+  if (n === m) return 0;
+  if (m.length >= 4 && n.includes(m)) return 1;
+  if (m.length >= 3 && toks.includes(m)) return 1;
+  if (n.length >= 4 && (' ' + m + ' ').includes(' ' + n + ' ')) return 2;
+  let best = Infinity;
+  if (n.length >= 4 && m.length >= 4) {
+    const d = distance(n, m);
+    if (d <= Math.min(tol(m.length), tol(n.length))) best = 3 + d;
+  }
+  for (const t of toks) {
+    if (t.length >= 4 && m.length >= 4) {
+      const d = distance(t, m);
+      if (d <= Math.min(tol(m.length), tol(t.length)) && 3 + d < best) best = 3 + d;
+    }
+  }
+  return best;
+}
+
+function prepCandidates(candidates, norm) {
+  return candidates.map((c, index) => {
+    const names = typeof c === 'string' ? [c] : [c.value, ...(c.aliases || [])];
+    return { index, item: c, value: typeof c === 'string' ? c : c.value, keys: names.filter(Boolean).map(norm) };
+  });
+}
+
+/**
+ * يدوّر على أقرب عنصر للإجابة من قائمة.
+ * candidates: نصوص، أو كائنات { value, aliases: [] }
+ * يرجّع { value, item, index, score, exact } أو null
+ */
+function findBest(query, candidates, options = {}) {
+  const { tolerance = defaultTolerance, ignoreAlone = [], allowTies = false, normalizeOptions = {} } = options;
+  const norm = s => normalize(s, { article: true, ...normalizeOptions });
+  const tol = typeof tolerance === 'number' ? () => tolerance : tolerance;
+  const n = norm(query);
+  if ([...n].length < 2) return null;
+  const generic = new Set(ignoreAlone.map(norm)).has(n);
+  const toks = n.split(' ').filter(t => t.length >= 3);
+  let best = null, bd = Infinity, tie = false;
+  for (const c of prepCandidates(candidates, norm)) {
+    for (const k of c.keys) {
+      const d = scorePair(n, toks, k, tol);
+      if (d < bd) { bd = d; best = c; tie = false; }
+      else if (d === bd && best && c.index !== best.index && d < Infinity) tie = true;
+    }
+  }
+  if (bd === Infinity) return null;
+  if (generic && bd > 0) return null;
+  if (bd > 0 && tie && !allowTies) return null;
+  return { value: best.value, item: best.item, index: best.index, score: bd, exact: bd === 0 };
+}
+
+/** هل النصين نفس الشي مع التسامح في الإملاء؟ isMatch('مدرسة', 'مدرسه') === true */
+function isMatch(a, b, options = {}) {
+  return findBest(a, [b], options) !== null;
+}
+
+/**
+ * يصفّي قائمة حسب نص البحث ويرتّبها من الأقرب للأبعد.
+ * search('الرياض', ['جدة', 'رياض', 'الرياضة'])
+ */
+function search(query, candidates, options = {}) {
+  const { tolerance = defaultTolerance, normalizeOptions = {}, limit = Infinity } = options;
+  const norm = s => normalize(s, { article: true, ...normalizeOptions });
+  const tol = typeof tolerance === 'number' ? () => tolerance : tolerance;
+  const n = norm(query);
+  if (!n) return [];
+  const toks = n.split(' ').filter(t => t.length >= 3);
+  const out = [];
+  for (const c of prepCandidates(candidates, norm)) {
+    let best = Infinity;
+    for (const k of c.keys) {
+      let d = scorePair(n, toks, k, tol);
+      if (d === Infinity && k.startsWith(n)) d = 2;   // بداية الكلمة تكفي في البحث
+      if (d < best) best = d;
+    }
+    if (best < Infinity) out.push({ value: c.value, item: c.item, index: c.index, score: best });
+  }
+  out.sort((a, b) => a.score - b.score || a.index - b.index);
+  return out.slice(0, limit);
+}
+
+
+const ArabicMatch = { normalize, removeDiacritics, removeTatweel, normalizeDigits, isArabic, distance, similarity, findBest, isMatch, search };
+
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// التبويبات
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  ['norm', 'match', 'search'].forEach(id => $(id).hidden = id !== b.dataset.tab);
+});
+
+// التطبيع
+const OPTS = [
+  ['diacritics', 'التشكيل', true], ['tatweel', 'التطويل', true], ['alef', 'الهمزات', true],
+  ['taMarbuta', 'ة ← ه', true], ['alefMaqsura', 'ى ← ي', true], ['digits', 'الأرقام', true],
+  ['punctuation', 'الرموز', true], ['article', 'حذف "ال"', false],
+];
+$('nopts').innerHTML = OPTS.map(([k, t, on]) => `<label><input type="checkbox" data-k="${k}" ${on ? 'checked' : ''}>${t}</label>`).join('');
+function runNorm() {
+  const o = {};
+  document.querySelectorAll('#nopts input').forEach(i => o[i.dataset.k] = i.checked);
+  $('nout').textContent = ArabicMatch.normalize($('ntext').value, o) || '—';
+}
+$('ntext').oninput = runNorm; $('nopts').onchange = runNorm; runNorm();
+
+// المطابقة
+function runMatch() {
+  const a = $('ma').value, b = $('mb').value;
+  const r = ArabicMatch.findBest(a, [b]);
+  const sim = Math.round(ArabicMatch.similarity(a, b) * 100);
+  const why = !r ? '' : r.exact ? 'تطابق كامل بعد التطبيع' : r.score === 1 ? 'الكلمة موجودة داخل الإجابة' : r.score === 2 ? 'الإجابة جزء من الكلمة' : `مع ${r.score - 2} خطأ إملائي`;
+  $('mout').className = 'verdict ' + (r ? 'ok' : 'no');
+  $('mout').innerHTML = `<span>${r ? 'متطابقة' : 'غير متطابقة'}</span><small>${why ? esc(why) + ' · ' : ''}التشابه ${sim}%</small>`;
+}
+$('ma').oninput = runMatch; $('mb').oninput = runMatch;
+document.querySelectorAll('.examples button').forEach(b => b.onclick = () => { $('ma').value = b.dataset.a; $('mb').value = b.dataset.b; runMatch(); });
+runMatch();
+
+// البحث
+function runSearch() {
+  const list = $('slist').value.split('\n').map(s => s.trim()).filter(Boolean);
+  const r = ArabicMatch.search($('sq').value, list, { limit: 8 });
+  $('sout').innerHTML = r.length ? r.map(x => `<li>${esc(x.value)}<span>${x.score === 0 ? 'تطابق كامل' : x.score <= 2 ? 'جزئي' : 'تقريبي'}</span></li>`).join('') : '<li class="empty">ما فيه نتائج</li>';
+}
+$('sq').oninput = runSearch; $('slist').oninput = runSearch; runSearch();
+
+$('copy').onclick = () => { try { navigator.clipboard.writeText('npm install arabic-match'); $('copy').textContent = 'تم'; setTimeout(() => $('copy').textContent = 'نسخ', 1200); } catch (e) {} };
+</script>
+</body>
+</html>
