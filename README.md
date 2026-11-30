@@ -72,6 +72,23 @@ isMatch('ظافر', 'ضافر', { names: true });             // true
 
 **استخدم `{ names: true }` لأي مطابقة على أسماء ناس:** قوائم موظفين، ومرضى، وعملاء، وطلاب.
 
+#### الأسماء بين العربي والإنجليزي
+
+وضع الأسماء يطابق كمان بين الاسم العربي وكتابته بالحروف اللاتينية أو بالعربيزي، ويبقى يفرّق بين الأسماء المتقاربة:
+
+```js
+isMatch('Mohammed', 'محمد', { names: true });        // true
+isMatch('Mo7amed', 'محمد', { names: true });         // true
+isMatch('Abdurrahman', 'عبد الرحمن', { names: true }); // true
+isMatch('Hassan', 'حسين', { names: true });          // false ✓
+isMatch('Munir', 'منيرة', { names: true });          // false ✓
+
+isSameName('Fatima', 'فاطمة');                       // true
+translitDistance('Mahmoud', 'محمد');                 // 1 (اسم ثاني)
+```
+
+**حدودها:** الحروف اللاتينية ما تفرّق بين بعض الأسماء، مثل Nasser اللي ممكن تكون "ناصر" أو "نصر"، وMajed اللي ممكن تكون "ماجد" أو "مجيد". في هالحالات المكتبة تقبل الاثنين.
+
 ### التظليل
 
 تبحث بدون تشكيل، والكلمة تتظلل في النص الأصلي بتشكيلها:
@@ -111,6 +128,8 @@ const { normalize } = require('arabic-match');
 | `similarity(a, b)` | نسبة التشابه من 0 إلى 1 |
 | `fixKeyboard(text, { to? })` | يصلّح النص اللي انكتب واللغة غلط: `'ar'` أو `'en'` أو `'auto'` |
 | `distance(a, b, { confusable? })` | مسافة ليفنشتاين. مع `confusable: true` الحرف المتشابه يُحسب نص خطأ |
+| `isSameName(latin, arabic)` | هل الاسم اللاتيني (Mohammed) هو نفس الاسم العربي (محمد)؟ |
+| `translitDistance(latin, arabic)` | كم يبعد الاسم اللاتيني عن العربي (0 = نفس الاسم) |
 | `areConfusable(a, b)` | هل الحرفين من الحروف اللي تتلخبط؟ |
 | `removeDiacritics(text)` | تشيل التشكيل فقط |
 | `removeTatweel(text)` | تشيل التطويل فقط |
@@ -152,7 +171,7 @@ const { normalize } = require('arabic-match');
 | `names` | `false` | وضع الأسماء: يقبل اختلافات الكتابة بس، ويرفض محمد/محمود ومنير/منيرة |
 | `conjunctions` | `false` | تجرب الإجابة بدون و ب ل ف في أولها: وجدة، بجدة. مطفية افتراضياً لأن الحرف غالباً من أصل الكلمة (وردة، وزير، بحر) |
 
-النتيجة فيها `via` يقول لك كيف تطابقت: `'keyboard'` أو `'prefix'` أو `null`.
+النتيجة فيها `via` يقول لك كيف تطابقت: `'keyboard'` أو `'prefix'` أو `'transliteration'` أو `null`.
 
 ### الحروف المتشابهة
 

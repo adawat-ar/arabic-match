@@ -258,3 +258,34 @@ test('وضع الأسماء ما يأثر على الوضع العادي', () =>
   assert.ok(!isMatch('برشلونا', 'برشلونة', { names: true }));
   assert.equal(distance('محمد', 'محمود', { names: true }) >= 10, true);
 });
+
+// ---------- الإصدار 0.6.0 ----------
+import { translitDistance, isSameName } from '../src/index.js';
+
+test('الأسماء بين العربي واللاتيني: نفس الاسم', () => {
+  for (const [l, a] of [['Mohammed', 'محمد'], ['Muhammad', 'محمد'], ['Mo7amed', 'محمد'], ['Abdulrahman', 'عبد الرحمن'],
+    ['Abdurrahman', 'عبدالرحمن'], ['Abd al-Rahman', 'عبد الرحمن'], ['Fatima', 'فاطمة'], ['Hussein', 'حسين'], ['Hassan', 'حسن'],
+    ['Khaled', 'خالد'], ['Omar', 'عمر'], ['Ali', 'علي'], ['Saad', 'سعد'], ['Saeed', 'سعيد'], ['Faisal', 'فيصل'], ['Noura', 'نورة'],
+    ['Abdullah', 'عبد الله'], ['Abdulaziz', 'عبد العزيز'], ['Mustafa', 'مصطفى'], ['Yahya', 'يحيى'], ['Ismail', 'إسماعيل'],
+    ['Othman', 'عثمان'], ['Gamal', 'جمال'], ['Mohammed Al-Khatib', 'محمد الخطيب'], ['Saad Alshamrani', 'سعد الشمراني']]) {
+    assert.ok(isSameName(l, a), `${l} = ${a} (${translitDistance(l, a)})`);
+  }
+});
+
+test('الأسماء بين العربي واللاتيني: أسماء مختلفة', () => {
+  for (const [l, a] of [['Hassan', 'حسين'], ['Hussein', 'حسن'], ['Munir', 'منيرة'], ['Mahmoud', 'محمد'], ['Mohamed', 'محمود'],
+    ['Saad', 'سعيد'], ['Khalid', 'خلود'], ['Ali', 'عالي'], ['Abdulrahman', 'عبد الرحيم'], ['Ahmed', 'محمد'], ['Omar', 'عامر'], ['Sami', 'سامية']]) {
+    assert.ok(!isSameName(l, a), `${l} ≠ ${a} (${translitDistance(l, a)})`);
+  }
+});
+
+test('وضع الأسماء يطابق بين العربي واللاتيني', () => {
+  const N = { names: true };
+  assert.ok(isMatch('Mohammed', 'محمد', N));
+  assert.ok(isMatch('محمد', 'Mohammed', N));
+  assert.ok(!isMatch('Mohammed', 'محمد'));   // بس في وضع الأسماء
+  const r = findBest('Abdulrahman', ['عبد الرحيم', 'عبد الرحمن'], N);
+  assert.equal(r.value, 'عبد الرحمن');
+  assert.equal(r.via, 'transliteration');
+  assert.deepEqual(search('Khalid', ['خلود', 'خالد', 'خليل'], N).map(x => x.value), ['خالد']);
+});

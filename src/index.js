@@ -266,11 +266,27 @@ function queryVariants(raw, norm, opts, normNo) {
   return out.map(v => ({ ...v, toks: v.n.split(' ').filter(t => t.length >= 3) }));
 }
 
+// اسم لاتيني مقابل اسم عربي (أو العكس): Mohammed = محمد
+function translitScore(query, names) {
+  const q = String(query ?? '');
+  const qLatin = hasLatin(q) && !hasArabic(q), qArabic = hasArabic(q) && !hasLatin(q);
+  if (!qLatin && !qArabic) return Infinity;
+  let best = Infinity;
+  for (const name of names) {
+    const s = String(name);
+    let d = Infinity;
+    if (qLatin && hasArabic(s) && !hasLatin(s)) d = translitDistance(q, s);
+    else if (qArabic && hasLatin(s) && !hasArabic(s)) d = translitDistance(s, q);
+    if (d <= 0.6 && 3 + d < best) best = 3 + d;
+  }
+  return best;
+}
+
 function prepCandidates(candidates, norm, normNo) {
   return candidates.map((c, index) => {
     const names = (typeof c === 'string' ? [c] : [c.value, ...(c.aliases || [])]).filter(Boolean);
     const keys = [...new Set([...names.map(norm), ...names.map(normNo)])];
-    return { index, item: c, value: typeof c === 'string' ? c : c.value, keys };
+    return { index, item: c, value: typeof c === 'string' ? c : c.value, keys, names };
   });
 }
 
@@ -294,6 +310,10 @@ export function findBest(query, candidates, options = {}) {
     for (const k of c.keys) for (const v of variants) {
       const d = scorePair(v.n, v.toks, k, tol, options.names === true) + v.penalty;
       if (d < cd) { cd = d; cv = v.via; }
+    }
+    if (options.names === true) {
+      const t = translitScore(query, c.names);
+      if (t < cd) { cd = t; cv = 'transliteration'; }
     }
     if (cd < bd) { bd = cd; best = c; via = cv; tie = false; }
     else if (cd === bd && best && cd < Infinity) tie = true;
@@ -329,10 +349,141 @@ export function search(query, candidates, options = {}) {
       d += v.penalty;
       if (d < best) { best = d; via = v.via; }
     }
+    if (options.names === true) {
+      const t = translitScore(query, c.names);
+      if (t < best) { best = t; via = 'transliteration'; }
+    }
     if (best < Infinity) out.push({ value: c.value, item: c.item, index: c.index, score: best, via });
   }
   out.sort((a, b) => a.score - b.score || a.index - b.index);
   return out.slice(0, limit);
+}
+
+// ---------- الأسماء بين العربي واللاتيني ----------
+// مطابقة الأسماء بين الكتابة العربية واللاتينية: محمد = Mohammed = Muhammad = Mo7amed
+// الفكرة: نحوّل الاسمين لوحدات صوتية، ونحسب أقل تكلفة لمطابقتها حرف بحرف.
+// الحركات القصيرة ما تنكتب بالعربي، فحرف علة قصير في الاسم اللاتيني ما يُحسب خطأ.
+// أما الحرف الطويل (ا و ي) والتاء المربوطة فلازم يقابلها حرف علة مناسب، عشان حسن ≠ حسين ومنير ≠ منيرة.
+
+const DIAC = /[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
+
+// الحرف اللاتيني (أو الرقم في العربيزي) ← الحروف العربية اللي ممكن يمثّلها
+const CONS = {
+  b: 'ب', p: 'ب', t: 'تطة', th: 'ثذظت', j: 'ج', dj: 'ج', g: 'جقغك', h: 'حهة', kh: 'خ', d: 'دض', dh: 'ذضظ',
+  r: 'ر', z: 'زذظ', s: 'سصث', sh: 'ش', ch: 'ش', gh: 'غ', f: 'ف', v: 'ف', ph: 'ف', q: 'قك', k: 'كق', c: 'كقس',
+  l: 'ل', m: 'م', n: 'ن', w: 'و', y: 'ي',
+  2: 'ء', 3: 'ع', 5: 'خ', 6: 'ط', 7: 'ح', 8: 'ق', 9: 'ص',
+};
+const LONG_V = ['aa', 'ee', 'ii', 'oo', 'ou', 'uu', 'ei', 'ai', 'ay', 'ie', 'ey', 'oe'];
+const SHORT_V = ['a', 'e', 'i', 'o', 'u'];
+const UNITS = ['kh', 'gh', 'sh', 'ch', 'th', 'dh', 'dj', 'ph', ...LONG_V];
+const VOWEL_OF = { a: 'a', aa: 'a', e: 'i', i: 'i', ee: 'i', ii: 'i', ei: 'i', ai: 'i', ay: 'i', ie: 'i', ey: 'i', o: 'u', u: 'u', oo: 'u', ou: 'u', uu: 'u', oe: 'u' };
+
+const DIPHTHONG = ['ai', 'ei', 'ay', 'ey', 'ie', 'oe'];
+function latinUnits(s, split = false) {
+  s = String(s).toLowerCase().replace(/[^a-z0-9'’]/g, '');
+  const out = [];
+  for (let i = 0; i < s.length;) {
+    const two = s.slice(i, i + 2);
+    let u = UNITS.includes(two) ? two : s[i];
+    if (split && DIPHTHONG.includes(u)) {   // Ismail: "ai" ممكن تكون حرفين (ا ، ي)
+      out.push({ u: u[0], kind: 'short', fromLong: true }, { u: u[1] === 'y' ? 'i' : u[1], kind: 'short', fromLong: true });
+      i += 2; continue;
+    }
+    i += u.length;
+    if (u === '’') u = "'";
+    const last = out[out.length - 1];
+    if (last && last.u === u && CONS[u]) continue;   // mm ← m
+    out.push({ u, kind: u === "'" ? 'glottal' : CONS[u] ? 'cons' : LONG_V.includes(u) ? 'long' : SHORT_V.includes(u) ? 'short' : 'other' });
+  }
+  return out;
+}
+
+function arabicUnits(s) {
+  const words = String(s).replace(DIAC, '').replace(/[^ء-ي\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const out = [];
+  words.forEach(w => {
+    // "ال" التعريف، حتى داخل الأسماء المركّبة: عبدالرحمن ، أبوبكر
+    const m = /^(عبد|ابو|أبو|ابي|أبي|ام|أم)?(ال)(.{2,})$/.exec(w);
+    let start = 0;
+    if (m && w.length > 3) {
+      if (m[1]) for (const ch of m[1]) out.push(unitOf(ch, out.length === 0));
+      out.push({ ar: 'ا', kind: 'artAlif' }, { ar: 'ل', kind: 'artLam' });
+      start = (m[1] || '').length + 2;
+    }
+    [...w].slice(start).forEach((ch, i, arr) => out.push(unitOf(ch, start === 0 && i === 0, i === arr.length - 1)));
+  });
+  // الحرف المكرر يصير واحد (الله ، محمّد بعد حذف الشدة)
+  return out.filter((u, i) => !(i > 0 && out[i - 1].ar === u.ar && u.kind !== 'long' && u.kind !== 'artLam' && out[i - 1].kind !== 'artLam'));
+}
+
+function unitOf(ch, first, last) {
+  if ('عءأإآئؤ'.includes(ch) || (ch === 'ا' && first)) return { ar: ch, kind: 'glottal', first };
+  if (ch === 'ا') return { ar: ch, kind: 'long', v: 'a' };
+  if (ch === 'و') return { ar: ch, kind: 'long', v: 'u', cons: true };
+  if (ch === 'ي') return { ar: ch, kind: 'long', v: 'i', cons: true };
+  if (ch === 'ى') return { ar: ch, kind: 'long', v: 'a' };
+  if (ch === 'ة') return { ar: ch, kind: 'ta' };
+  if (ch === 'ه' && last) return { ar: ch, kind: 'cons', soft: true };
+  return { ar: ch, kind: 'cons' };
+}
+
+// تكلفة حذف وحدة لاتينية (ما يقابلها شي بالعربي)
+function delL(l) {
+  if (l.fromLong) return 0.5;   // حرف من "ai" ما يقابله شي: Hussein ≠ حسن
+  if (l.kind === 'short' || l.kind === 'glottal') return 0;
+  if (l.u === 'h') return 0.5;   // Fatimah ، Allah
+  return 1;
+}
+// تكلفة حذف وحدة عربية (ما يقابلها شي باللاتيني)
+function delA(a) {
+  if (a.kind === 'artAlif' || a.kind === 'artLam') return 0;   // Abdurrahman ، Abd Rahman
+  if (a.kind === 'glottal') return a.first ? 0.7 : 0.3;   // علي ≠ عالي ، بس Ismail = إسماعيل
+  if (a.soft) return 0.5;
+  return 1;
+}
+function sub(l, a) {
+  if (l.kind === 'cons') {
+    const set = CONS[l.u] || '';
+    if (set.includes(a.ar)) return 0;
+    if (a.kind === 'artLam' && l.u !== 'l' && 'تثدذرزسشصضطظلن'.includes(a.ar)) return 1;
+    return 1;
+  }
+  if (l.kind === 'glottal') return a.kind === 'glottal' ? 0 : 1;
+  if (l.kind === 'short' || l.kind === 'long') {
+    const v = VOWEL_OF[l.u];
+    if (a.kind === 'glottal' || a.kind === 'artAlif') return 0;
+    if (a.kind === 'long') return a.v === v || (a.v === 'u' && l.u === 'o') ? 0 : 1;
+    if (a.kind === 'ta') return v === 'a' || l.u === 'e' ? 0 : 1;
+    return 1;
+  }
+  return 1;
+}
+
+/** كم يبعد اسم مكتوب بحروف لاتينية عن اسم مكتوب بالعربي (0 = نفس الاسم) */
+export function translitDistance(latin, arabic) {
+  const A = arabicUnits(arabic);
+  return Math.min(align(latinUnits(latin), A), align(latinUnits(latin, true), A));
+}
+
+function align(L, A) {
+  if (!L.length || !A.length) return Infinity;
+  let prev = [0];
+  for (let j = 1; j <= A.length; j++) prev[j] = prev[j - 1] + delA(A[j - 1]);
+  for (let i = 1; i <= L.length; i++) {
+    const cur = [prev[0] + delL(L[i - 1])];
+    for (let j = 1; j <= A.length; j++) {
+      cur[j] = Math.min(prev[j] + delL(L[i - 1]), cur[j - 1] + delA(A[j - 1]), prev[j - 1] + sub(L[i - 1], A[j - 1]));
+    }
+    prev = cur;
+  }
+  return Math.round(prev[A.length] * 10) / 10;
+}
+
+/** هل الاسم اللاتيني هو نفس الاسم العربي؟ isSameName('Mohammed', 'محمد') === true */
+export function isSameName(latin, arabic, options = {}) {
+  const { threshold = 0.6 } = options;
+  return translitDistance(latin, arabic) <= threshold;
 }
 
 // ---------- التظليل ----------
@@ -414,4 +565,4 @@ export function highlightHTML(text, query, options = {}) {
   return highlight(text, query, rest).map(p => (p.match ? `<${tag}>${esc(p.text)}</${tag}>` : esc(p.text))).join('');
 }
 
-export default { highlight, highlightHTML, toArabicDigits, normalize, removeDiacritics, removeTatweel, normalizeDigits, isArabic, fixKeyboard, areConfusable, distance, similarity, findBest, isMatch, search };
+export default { translitDistance, isSameName, highlight, highlightHTML, toArabicDigits, normalize, removeDiacritics, removeTatweel, normalizeDigits, isArabic, fixKeyboard, areConfusable, distance, similarity, findBest, isMatch, search };
