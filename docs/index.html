@@ -17,7 +17,7 @@
   .install code { flex:1; font: 15px ui-monospace, Menlo, Consolas, monospace; }
   .install button, .tabs button { font: inherit; cursor: pointer; }
   .install button { border:1px solid var(--line); background:var(--bg); color:var(--ink); border-radius:7px; padding:4px 12px; font-size:14px; }
-  .tabs { display:flex; gap:6px; margin: 30px 0 14px; border-bottom:1px solid var(--line); }
+  .tabs { display:flex; flex-wrap:wrap; gap:2px 6px; margin: 30px 0 14px; border-bottom:1px solid var(--line); }
   .tabs button { background:none; border:0; border-bottom:2px solid transparent; color:var(--mute); padding:10px 14px; font-size:16px; margin-bottom:-1px; }
   .tabs button[aria-selected="true"] { color:var(--ink); border-color:var(--acc); font-weight:600; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; }
@@ -592,16 +592,24 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 // التطبيع
 const OPTS = [
   ['diacritics', 'حذف التشكيل', true], ['tatweel', 'حذف التطويل', true], ['alef', 'توحيد الهمزات (أ إ آ ← ا)', true],
-  ['taMarbuta', 'ة ← ه', true], ['alefMaqsura', 'ى ← ي', true], ['digits', 'تحويل الأرقام (٢ ← 2)', true],
+  ['taMarbuta', 'ة ← ه', true], ['alefMaqsura', 'ى ← ي', true], ['digits', 'الأرقام للإنجليزي (٢ ← 2)', true], ['arDigits', 'الأرقام للعربي (2 ← ٢)', false],
   ['punctuation', 'حذف الرموز', true], ['article', 'حذف "ال"', false],
 ];
 $('nopts').innerHTML = OPTS.map(([k, t, on]) => `<label><input type="checkbox" data-k="${k}" ${on ? 'checked' : ''}>${t}</label>`).join('');
 function runNorm() {
   const o = {};
   document.querySelectorAll('#nopts input').forEach(i => o[i.dataset.k] = i.checked);
-  $('nout').textContent = ArabicMatch.normalize($('ntext').value, o) || '—';
+  let out = ArabicMatch.normalize($('ntext').value, o);
+  if (o.arDigits) out = ArabicMatch.toArabicDigits(out);
+  $('nout').textContent = out || '—';
 }
-$('ntext').oninput = runNorm; $('nopts').onchange = runNorm; runNorm();
+// اتجاه الأرقام: واحد بس يكون شغّال
+$('nopts').onchange = e => {
+  const k = e.target.dataset.k, other = { digits: 'arDigits', arDigits: 'digits' }[k];
+  if (other && e.target.checked) document.querySelector('#nopts input[data-k=' + other + ']').checked = false;
+  runNorm();
+};
+$('ntext').oninput = runNorm; runNorm();
 
 // المطابقة
 function runMatch() {
