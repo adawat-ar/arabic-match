@@ -23,6 +23,8 @@ export interface NormalizeOptions {
   spaces?: boolean;
   /** حذف "ال" التعريف (افتراضي: false) */
   article?: boolean;
+  /** كلمات تبدأ بـ "ال" وهي مو أداة تعريف */
+  keepAl?: string[];
 }
 
 export type Candidate = string | { value: string; aliases?: string[]; [key: string]: unknown };

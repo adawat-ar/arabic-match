@@ -184,3 +184,31 @@ test('highlight: حالات خاصة', () => {
   assert.equal(highlightHTML('<b>مدرسة</b>', 'مدرسه'), '&lt;b&gt;<mark>مدرسة</mark>&lt;/b&gt;');
   assert.equal(highlightHTML('مدرسة', 'مدرسة', { tag: 'strong' }), '<strong>مدرسة</strong>');
 });
+
+// ---------- الإصدار 0.3.1 ----------
+test('"ال" اللي هي جزء من الكلمة', () => {
+  assert.equal(normalize('ألمانيا', { article: true }), 'المانيا');   // بالهمزة: مو أداة تعريف
+  assert.equal(normalize('المانيا', { article: true }), 'المانيا');   // بدون همزة: من القائمة
+  assert.equal(normalize('ألف', { article: true }), 'الف');
+  assert.equal(normalize('الرياض', { article: true }), 'رياض');
+  assert.equal(normalize('الكمبيوتر', { article: true, keepAl: ['الكمبيوتر'] }), 'الكمبيوتر');
+  assert.ok(isMatch('المانيا', 'ألمانيا'));
+  assert.ok(isMatch('المانيه', 'ألمانيا'));
+  assert.ok(!isMatch('مانيا', 'ألمانيا'));
+  assert.ok(!isMatch('مانيا', 'المانيا'));
+  assert.ok(!isMatch('الليل', 'الخيل'));
+  assert.ok(isMatch('رياض', 'الرياض'));
+});
+
+test('الحروف قبل الكلمة بدون "ال"', () => {
+  assert.equal(findBest('وجدة', ['جدة', 'الرياض']).value, 'جدة');
+  assert.equal(findBest('بجدة', ['جدة', 'الرياض']).via, 'prefix');
+  assert.equal(findBest('وجدة', ['جدة'], { prefixes: false }), null);
+});
+
+test('الهمزة في آخر الكلمة', () => {
+  assert.ok(isMatch('سما', 'سماء'));
+  assert.ok(isMatch('ابنا', 'أبناء'));
+  assert.equal(distance('سما', 'سماء', { confusable: true }), 0.5);
+  assert.ok(!isMatch('ما', 'ماء'));   // الكلمات القصيرة جداً لازم تطابق بالضبط
+});
