@@ -48,6 +48,9 @@
   .why div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
   .why h3 { margin:0 0 4px; font-size:17px; }
   .why p { margin:0; color:var(--mute); font-size:15px; }
+  .links { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .links a { font-size:14px; color:var(--ink); text-decoration:none; border:1px solid var(--line); background:var(--card); border-radius:999px; padding:5px 14px; }
+  .links a:hover { border-color:var(--acc); color:var(--acc); }
   footer { margin-top:40px; color:var(--mute); font-size:14px; text-align:center; }
   footer a { color: var(--acc); }
 </style>
@@ -58,6 +61,7 @@
     <h1>arabic-match</h1>
     <p>مكتبة مفتوحة المصدر تخلي برنامجك يفهم إن "أحمد" و"احمد" و"أحْمَد" نفس الكلمة.</p>
     <div class="install"><code>npm install arabic-match</code><button id="copy">نسخ</button></div>
+    <div class="links"><a href="https://github.com/adawat-ar/arabic-match">الكود على GitHub</a><a href="https://www.npmjs.com/package/arabic-match">المكتبة على npm</a><a href="https://github.com/adawat-ar/arabic-match#readme">طريقة الاستخدام</a></div>
   </header>
 
   <div class="tabs" role="tablist">
@@ -166,7 +170,7 @@
     <div><h3>التظليل</h3><p>تبحث بدون تشكيل، وتتظلل الكلمة في النص الأصلي بتشكيلها.</p></div>
   </section>
 
-  <footer>مفتوح المصدر برخصة MIT</footer>
+  <footer>مفتوح المصدر برخصة MIT · <a href="https://github.com/adawat-ar/arabic-match/issues">اقتراح أو بلاغ عن خطأ</a></footer>
 </div>
 
 <script>
