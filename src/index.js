@@ -275,4 +275,83 @@ export function search(query, candidates, options = {}) {
   return out.slice(0, limit);
 }
 
-export default { normalize, removeDiacritics, removeTatweel, normalizeDigits, isArabic, fixKeyboard, areConfusable, distance, similarity, findBest, isMatch, search };
+// ---------- التظليل ----------
+// تطبيع حرف واحد (بدون حذف "ال" ولا الرموز) عشان نقدر نرجع لمكانه في النص الأصلي
+function charKey(ch) {
+  if (DIACRITICS_ONE.test(ch) || ch === 'ـ') return '';
+  return normalize(ch, { punctuation: false, spaces: false });
+}
+const DIACRITICS_ONE = /^[ؐ-ًؚ-ٰٟۖ-ۜ۟-۪ۨ-ۭ]$/;
+const isWordChar = ch => /[\p{L}\p{M}\p{N}]/u.test(ch);
+
+/**
+ * يلقى الكلمة داخل نص (حتى لو النص مشكّل أو فيه أخطاء) ويرجّع النص مقسّم لأجزاء:
+ * highlight('خُلِقْتَ طَلِيقًا كَطَيْفِ النَّسِيمِ', 'النسيم')
+ * => [{ text: 'خُلِقْتَ طَلِيقًا كَطَيْفِ ', match: false }, { text: 'النَّسِيمِ', match: true }]
+ * النص الأصلي يبقى كما هو بتشكيله، بس ينقسم.
+ */
+export function highlight(text, query, options = {}) {
+  const { fuzzy = true } = options;
+  const src = [...String(text ?? '')];
+  const q = [...String(query ?? '')].map(charKey).join('').replace(/\s+/g, ' ').trim();
+  if (!src.length) return [];
+  if (!q) return [{ text: src.join(''), match: false }];
+
+  // النص بعد التطبيع، ومع كل حرف مكانه في الأصل
+  let norm = '', map = [];
+  src.forEach((ch, i) => { for (const c of charKey(ch)) { norm += c; map.push(i); } });
+
+  const spans = [];
+  // 1) تطابق مباشر بعد التطبيع
+  for (let at = norm.indexOf(q); at !== -1; at = norm.indexOf(q, at + 1)) {
+    spans.push([map[at], map[at + q.length - 1] + 1]);
+  }
+  const exact = spans.slice();
+  // 2) تطابق تقريبي كلمة بكلمة (أخطاء إملائية، حروف متشابهة، بالرياض...)
+  if (fuzzy) {
+    const words = [];
+    for (let i = 0; i < src.length;) {
+      if (!isWordChar(src[i])) { i++; continue; }
+      let j = i; while (j < src.length && isWordChar(src[j])) j++;
+      words.push([i, j]); i = j;
+    }
+    const k = q.split(' ').length;
+    for (let w = 0; w + k <= words.length; w++) {
+      const [a] = words[w], [, b] = words[w + k - 1];
+      const piece = src.slice(a, b).join('');
+      if (exact.some(([x, y]) => x < b && y > a)) continue;   // فيها تطابق مباشر: نكتفي فيه
+      if (findBest(piece, [query], { ...options, keyboard: false })) spans.push([a, b]);
+    }
+  }
+  if (!spans.length) return [{ text: src.join(''), match: false }];
+
+  // نمدّ نهاية كل جزء عشان تشمل الحركات اللي بعده، وندمج المتداخل
+  spans.forEach(sp => { while (sp[1] < src.length && charKey(src[sp[1]]) === '' && src[sp[1]] !== ' ' && isWordChar(src[sp[1]])) sp[1]++; });
+  spans.sort((x, y) => x[0] - y[0]);
+  const merged = [];
+  for (const sp of spans) {
+    const last = merged[merged.length - 1];
+    if (last && sp[0] <= last[1]) last[1] = Math.max(last[1], sp[1]); else merged.push([...sp]);
+  }
+  const out = [];
+  let pos = 0;
+  for (const [a, b] of merged) {
+    if (a > pos) out.push({ text: src.slice(pos, a).join(''), match: false });
+    out.push({ text: src.slice(a, b).join(''), match: true });
+    pos = b;
+  }
+  if (pos < src.length) out.push({ text: src.slice(pos).join(''), match: false });
+  return out;
+}
+
+/**
+ * نفس highlight بس يرجّع HTML جاهز، والكلمة داخل <mark>.
+ * النص ينحمى من الأكواد (escape) قبل الإخراج.
+ */
+export function highlightHTML(text, query, options = {}) {
+  const { tag = 'mark', ...rest } = options;
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return highlight(text, query, rest).map(p => (p.match ? `<${tag}>${esc(p.text)}</${tag}>` : esc(p.text))).join('');
+}
+
+export default { highlight, highlightHTML, normalize, removeDiacritics, removeTatweel, normalizeDigits, isArabic, fixKeyboard, areConfusable, distance, similarity, findBest, isMatch, search };

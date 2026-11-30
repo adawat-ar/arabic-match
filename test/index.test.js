@@ -155,3 +155,32 @@ test('إبقاء التشكيل ما يقطّع الكلمة', () => {
   assert.equal(normalize('مُحَمَّدٌ', { diacritics: false }), 'مُحَمَّدٌ');
   assert.equal(normalize('مُحَمَّدٌ!', { diacritics: false }), 'مُحَمَّدٌ');
 });
+
+// ---------- الإصدار 0.3.0 ----------
+import { highlight, highlightHTML } from '../src/index.js';
+const marked = (t, q) => highlight(t, q).map(p => (p.match ? '[' + p.text + ']' : p.text)).join('');
+
+test('highlight: يظلل في النص المشكّل ويحافظ على التشكيل', () => {
+  const v = 'الخَيْلُ وَاللّيْلُ وَالقَلَمُ';
+  assert.equal(marked(v, 'الليل'), 'الخَيْلُ وَ[اللّيْلُ] وَالقَلَمُ');
+  assert.equal(marked(v, 'القلم'), 'الخَيْلُ وَاللّيْلُ وَ[القَلَمُ]');
+  assert.equal(highlight(v, 'الليل').map(p => p.text).join(''), v);   // النص الأصلي ما تغيّر
+});
+
+test('highlight: أكثر من كلمة، وأكثر من مكان', () => {
+  assert.equal(marked('السيفُ والرمحُ والقلم', 'السيف والرمح'), '[السيفُ والرمحُ] والقلم');
+  assert.equal(marked('الرياض، الرياضُ جميلة', 'رياض'), 'ال[رياض]، ال[رياضُ] جميلة');
+});
+
+test('highlight: تقريبي', () => {
+  assert.equal(marked('ذهب الضابط', 'ظابط'), 'ذهب [الضابط]');
+  assert.equal(highlight('ذهب الضابط', 'ظابط', { fuzzy: false }).length, 1);
+  assert.equal(marked('ذهبت إلى المدرسة', 'قطار'), 'ذهبت إلى المدرسة');
+});
+
+test('highlight: حالات خاصة', () => {
+  assert.deepEqual(highlight('', 'x'), []);
+  assert.deepEqual(highlight('نص', ''), [{ text: 'نص', match: false }]);
+  assert.equal(highlightHTML('<b>مدرسة</b>', 'مدرسه'), '&lt;b&gt;<mark>مدرسة</mark>&lt;/b&gt;');
+  assert.equal(highlightHTML('مدرسة', 'مدرسة', { tag: 'strong' }), '<strong>مدرسة</strong>');
+});

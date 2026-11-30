@@ -41,6 +41,8 @@
   ul.res li { display:flex; justify-content:space-between; padding:9px 12px; border-bottom:1px solid var(--line); font-size:18px; }
   ul.res li span { color:var(--mute); font-size:14px; }
   .empty { color:var(--mute); padding:10px 0; }
+  .out.hl { background: var(--bg); border:1px solid var(--line); font-size:22px; line-height:2; }
+  .out.hl mark { background:#ffe08a; color:#1c1c1a; border-radius:4px; padding:0 2px; }
   .why { margin-top:40px; display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
   @media (max-width: 600px) { .why { grid-template-columns: 1fr; } }
   .why div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
@@ -62,6 +64,7 @@
     <button role="tab" aria-selected="true" data-tab="norm">التطبيع</button>
     <button role="tab" aria-selected="false" data-tab="match">المطابقة</button>
     <button role="tab" aria-selected="false" data-tab="search">البحث</button>
+    <button role="tab" aria-selected="false" data-tab="hl">التظليل</button>
     <button role="tab" aria-selected="false" data-tab="kb">الكيبورد الغلط</button>
   </div>
 
@@ -116,6 +119,20 @@
     <ul class="res" id="sout"></ul>
   </section>
 
+  <section class="card" id="hl" hidden>
+    <div class="row">
+      <div><label for="hlq">ابحث بدون تشكيل</label><input type="text" id="hlq" value="القلم"></div>
+      <div><label for="hlt">النص</label><textarea id="hlt">الخَيْلُ وَاللّيْلُ وَالبَيْداءُ تَعرِفُني ... وَالسّيفُ وَالرّمحُ والقرْطاسُ وَالقَلَمُ</textarea></div>
+    </div>
+    <div class="out hl" id="hlout"></div>
+    <div class="examples">أمثلة:
+      <button data-hl="الليل">الليل</button>
+      <button data-hl="السيف والرمح">السيف والرمح</button>
+      <button data-hl="قرطاس">قرطاس</button>
+      <button data-hl="البيدا">البيدا</button>
+    </div>
+  </section>
+
   <section class="card" id="kb" hidden>
     <label for="kbin">اكتب وأنت ناسي تحوّل اللغة</label>
     <input type="text" id="kbin" value="hgsghl ugd;l">
@@ -137,6 +154,7 @@
     <div><h3>الحروف المتشابهة</h3><p>ض وظ، وذ وز، وث وس تنحسب نص خطأ، عشان "ظابط" تطابق "ضابط".</p></div>
     <div><h3>الأسماء المركّبة</h3><p>عبدالله وعبد الله، وأبو محمد وابومحمد، نفس الاسم.</p></div>
     <div><h3>الحروف قبل "ال"</h3><p>بالرياض والرياض وللمدرسة تلقى الكلمة الأصلية.</p></div>
+    <div><h3>التظليل</h3><p>تبحث بدون تشكيل، وتتظلل الكلمة في النص الأصلي بتشكيلها.</p></div>
   </section>
 
   <footer>مفتوح المصدر برخصة MIT</footer>
@@ -151,14 +169,14 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&
 // التبويبات
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  ['norm', 'match', 'search', 'kb'].forEach(id => $(id).hidden = id !== b.dataset.tab);
+  ['norm', 'match', 'search', 'hl', 'kb'].forEach(id => $(id).hidden = id !== b.dataset.tab);
 });
 
 // التطبيع
 const OPTS = [
-  ['diacritics', 'التشكيل', true], ['tatweel', 'التطويل', true], ['alef', 'الهمزات', true],
-  ['taMarbuta', 'ة ← ه', true], ['alefMaqsura', 'ى ← ي', true], ['digits', 'الأرقام', true],
-  ['punctuation', 'الرموز', true], ['article', 'حذف "ال"', false],
+  ['diacritics', 'حذف التشكيل', true], ['tatweel', 'حذف التطويل', true], ['alef', 'توحيد الهمزات (أ إ آ ← ا)', true],
+  ['taMarbuta', 'ة ← ه', true], ['alefMaqsura', 'ى ← ي', true], ['digits', 'تحويل الأرقام (٢ ← 2)', true],
+  ['punctuation', 'حذف الرموز', true], ['article', 'حذف "ال"', false],
 ];
 $('nopts').innerHTML = OPTS.map(([k, t, on]) => `<label><input type="checkbox" data-k="${k}" ${on ? 'checked' : ''}>${t}</label>`).join('');
 function runNorm() {
@@ -188,6 +206,12 @@ function runSearch() {
   $('sout').innerHTML = r.length ? r.map(x => `<li>${esc(x.value)}<span>${x.score === 0 ? 'تطابق كامل' : x.score <= 2 ? 'جزئي' : 'تقريبي'}</span></li>`).join('') : '<li class="empty">ما فيه نتائج</li>';
 }
 $('sq').oninput = runSearch; $('slist').oninput = runSearch; runSearch();
+
+// التظليل
+function runHl() { $('hlout').innerHTML = ArabicMatch.highlightHTML($('hlt').value, $('hlq').value) || '—'; }
+$('hlq').oninput = runHl; $('hlt').oninput = runHl;
+document.querySelectorAll('[data-hl]').forEach(b => b.onclick = () => { $('hlq').value = b.dataset.hl; runHl(); });
+runHl();
 
 // الكيبورد
 function runKb() { $('kbout').textContent = ArabicMatch.fixKeyboard($('kbin').value) || '—'; }

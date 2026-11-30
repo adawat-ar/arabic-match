@@ -7,6 +7,7 @@
 - تفهم **الكيبورد الغلط**: `hgvdhq` تصير "الرياض"
 - تتسامح مع **الحروف المتشابهة**: "ظابط" تطابق "ضابط"
 - تفهم **الأسماء المركّبة**: "عبدالله" = "عبد الله"
+- **تظلل** الكلمة في النص المشكّل بدون ما تخرب تشكيله
 - بدون أي مكتبات خارجية، وحجمها صغير
 - تشتغل في المتصفح وفي Node.js
 - فيها أنواع TypeScript
@@ -52,6 +53,26 @@ search('رياض', ['جدة', 'الرياض', 'الدمام']);
 // [{ value: 'الرياض', score: 0, ... }]
 ```
 
+### التظليل
+
+تبحث بدون تشكيل، والكلمة تتظلل في النص الأصلي بتشكيلها:
+
+```js
+import { highlight, highlightHTML } from 'arabic-match';
+
+highlight('الخَيْلُ وَاللّيْلُ وَالقَلَمُ', 'الليل');
+// [
+//   { text: 'الخَيْلُ وَ', match: false },
+//   { text: 'اللّيْلُ', match: true },
+//   { text: ' وَالقَلَمُ', match: false }
+// ]
+
+highlightHTML('ذهب الضابط', 'ظابط');
+// 'ذهب <mark>الضابط</mark>'
+```
+
+`highlightHTML` يحمي النص من الأكواد قبل ما يرجّعه، وتقدر تغيّر الوسم بـ `{ tag: 'strong' }`. وإذا تبي التطابق المباشر بس بدون أخطاء إملائية، استخدم `{ fuzzy: false }`.
+
 ومع CommonJS:
 
 ```js
@@ -66,6 +87,8 @@ const { normalize } = require('arabic-match');
 | `isMatch(a, b, options?)` | هل النصين نفس الشي مع التسامح في الإملاء؟ |
 | `findBest(query, candidates, options?)` | تلقى أقرب عنصر للإجابة من قائمة (تدعم الأسماء البديلة) |
 | `search(query, candidates, options?)` | تصفّي قائمة وترتبها من الأقرب للأبعد |
+| `highlight(text, query, options?)` | تقسّم النص لأجزاء وتعلّم الأجزاء اللي تطابق البحث، والتشكيل يبقى |
+| `highlightHTML(text, query, options?)` | نفسها بس ترجع HTML والكلمة داخل `<mark>` |
 | `similarity(a, b)` | نسبة التشابه من 0 إلى 1 |
 | `fixKeyboard(text, { to? })` | يصلّح النص اللي انكتب واللغة غلط: `'ar'` أو `'en'` أو `'auto'` |
 | `distance(a, b, { confusable? })` | مسافة ليفنشتاين. مع `confusable: true` الحرف المتشابه يُحسب نص خطأ |
@@ -121,6 +144,26 @@ const { normalize } = require('arabic-match');
 
 وإذا تطابقت عن طريق الكيبورد الغلط أو حذف حرف قبل "ال"، تنضاف 1 على الدرجة.
 
+## مقارنة
+
+نفس الكلمات على [arabic-utils](https://www.npmjs.com/package/arabic-utils) (الإصدار 6.0.1) وعلى arabic-match، وكل مكتبة بإعداداتها الافتراضية:
+
+| الإجابة | الصحيح | arabic-utils | arabic-match |
+|---|---|:---:|:---:|
+| احمد | أحمد | ✗ | ✓ |
+| محمد | مُحَمَّد | ✓ | ✓ |
+| مدرسه | مدرسة | ✗ | ✓ |
+| مصطفي | مصطفى | ✗ | ✓ |
+| برشلونا | برشلونة | ✗ | ✓ |
+| ظابط | ضابط | ✗ | ✓ |
+| hgvdhq | الرياض | ✗ | ✓ |
+| عبدالله | عبد الله | ✗ | ✓ |
+| بالرياض | الرياض | ✗ | ✓ |
+| ٢٠٢٦ | 2026 | ✗ | ✓ |
+| قطر | قطن | ✗ | ✗ |
+
+الصف الأخير مقصود: "قطر" و"قطن" كلمتين مختلفتين، والمفروض ما يتطابقون.
+
 ## المساهمة
 
 أي اقتراح أو تصحيح مرحب فيه. افتح Issue أو Pull Request.
@@ -140,7 +183,7 @@ MIT، استخدمها في أي مشروع حتى التجاري.
 
 ## English
 
-**arabic-match** is a tiny, dependency-free library for normalizing Arabic text and matching it with tolerance for common spelling variations and typos. It treats أحمد / احمد / أحْمَد as the same word, fixes text typed with the wrong keyboard layout (`hgvdhq` → الرياض), weights commonly confused letters (ض/ظ, ذ/ز, ث/س) as half an edit, handles compound names (عبدالله = عبد الله) and prefixed words (بالرياض), unifies hamza forms, ta marbuta, alef maqsura, strips diacritics and tatweel, converts Arabic-Indic digits, and provides fuzzy matching (`isMatch`, `findBest`, `search`) built on Levenshtein distance with length-aware tolerance. Works in browsers and Node.js, ships ESM + CommonJS + TypeScript types.
+**arabic-match** is a tiny, dependency-free library for normalizing Arabic text and matching it with tolerance for common spelling variations and typos. It treats أحمد / احمد / أحْمَد as the same word, fixes text typed with the wrong keyboard layout (`hgvdhq` → الرياض), weights commonly confused letters (ض/ظ, ذ/ز, ث/س) as half an edit, handles compound names (عبدالله = عبد الله) and prefixed words (بالرياض), highlights matches inside diacritized text while preserving the original (`highlight`, `highlightHTML`), unifies hamza forms, ta marbuta, alef maqsura, strips diacritics and tatweel, converts Arabic-Indic digits, and provides fuzzy matching (`isMatch`, `findBest`, `search`) built on Levenshtein distance with length-aware tolerance. Works in browsers and Node.js, ships ESM + CommonJS + TypeScript types.
 
 ```js
 import { normalize, isMatch } from 'arabic-match';

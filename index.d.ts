@@ -65,6 +65,9 @@ export function removeDiacritics(text: unknown): string;
 export function removeTatweel(text: unknown): string;
 export function normalizeDigits(text: unknown): string;
 export function isArabic(text: unknown): boolean;
+export interface HighlightPart { text: string; match: boolean; }
+export function highlight(text: string, query: string, options?: MatchOptions & { fuzzy?: boolean }): HighlightPart[];
+export function highlightHTML(text: string, query: string, options?: MatchOptions & { fuzzy?: boolean; tag?: string }): string;
 export function distance(a: string, b: string, options?: { confusable?: boolean }): number;
 export function fixKeyboard(text: unknown, options?: { to?: 'ar' | 'en' | 'auto' }): string;
 export function areConfusable(a: string, b: string): boolean;
@@ -74,6 +77,8 @@ export function isMatch(a: string, b: string, options?: MatchOptions): boolean;
 export function search<T extends Candidate>(query: string, candidates: T[], options?: SearchOptions): Omit<MatchResult<T>, 'exact'>[];
 
 declare const _default: {
+  highlight: typeof highlight;
+  highlightHTML: typeof highlightHTML;
   normalize: typeof normalize;
   removeDiacritics: typeof removeDiacritics;
   removeTatweel: typeof removeTatweel;
