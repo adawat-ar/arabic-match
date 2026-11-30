@@ -40,6 +40,8 @@ export interface MatchOptions {
   keyboard?: boolean;
   /** تجربة الإجابة بدون الحروف اللي قبل "ال" مثل بالرياض (افتراضي: true) */
   prefixes?: boolean;
+  /** تجربة الإجابة بدون و ب ل ف في أولها بدون "ال" مثل وجدة (افتراضي: false) */
+  conjunctions?: boolean;
   normalizeOptions?: NormalizeOptions;
 }
 
@@ -58,6 +60,7 @@ export interface SearchOptions {
   tolerance?: number | ((length: number) => number);
   keyboard?: boolean;
   prefixes?: boolean;
+  conjunctions?: boolean;
   normalizeOptions?: NormalizeOptions;
   limit?: number;
 }

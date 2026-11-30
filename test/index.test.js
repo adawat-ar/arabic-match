@@ -200,10 +200,15 @@ test('"ال" اللي هي جزء من الكلمة', () => {
   assert.ok(isMatch('رياض', 'الرياض'));
 });
 
-test('الحروف قبل الكلمة بدون "ال"', () => {
-  assert.equal(findBest('وجدة', ['جدة', 'الرياض']).value, 'جدة');
-  assert.equal(findBest('بجدة', ['جدة', 'الرياض']).via, 'prefix');
-  assert.equal(findBest('وجدة', ['جدة'], { prefixes: false }), null);
+test('الحروف قبل الكلمة بدون "ال": مطفية افتراضياً', () => {
+  assert.ok(!isMatch('وردة', 'رده'));          // الواو من أصل الكلمة
+  assert.ok(!isMatch('وزير', 'زير'));
+  assert.ok(!isMatch('وجدة', 'جدة'));
+  assert.equal(findBest('وجدة', ['جدة', 'الرياض'], { conjunctions: true }).value, 'جدة');
+  assert.equal(findBest('بجدة', ['جدة', 'الرياض'], { conjunctions: true }).via, 'prefix');
+  assert.equal(findBest('وردة', ['وردة', 'ردة'], { conjunctions: true }).value, 'وردة');
+  assert.ok(isMatch('والرياض', 'الرياض'));     // مع "ال" تبقى تشتغل
+  assert.equal(marked('زرت الرياض وجدة', 'جدة'), 'زرت الرياض و[جدة]');   // والتظليل يلقاها
 });
 
 test('الهمزة في آخر الكلمة', () => {

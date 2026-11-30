@@ -423,7 +423,8 @@ function queryVariants(raw, norm, opts, normNo) {
   add(normNo(raw), 0, null);   // نقارن كمان مع "ال" (المانيا = ألمانيا)
   if (opts.prefixes !== false) {
     add(base.replace(PREFIX, '$1'), 1, 'prefix');
-    add(base.replace(PREFIX1, '$1'), 1, 'prefix');   // وجدة ، بجدة
+    // و ب ل ف بدون "ال" (وجدة، بجدة): مطفية افتراضياً لأنها غالباً من أصل الكلمة (وردة، وزير، بحر)
+    if (opts.conjunctions === true) add(base.replace(PREFIX1, '$1'), 1, 'prefix');
   }
   if (opts.keyboard !== false) {
     const s = String(raw ?? '');
