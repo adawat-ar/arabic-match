@@ -42,6 +42,8 @@ export interface MatchOptions {
   prefixes?: boolean;
   /** تجربة الإجابة بدون و ب ل ف في أولها بدون "ال" مثل وجدة (افتراضي: false) */
   conjunctions?: boolean;
+  /** وضع الأسماء: يقبل اختلافات الكتابة بس، ويرفض محمد/محمود و منير/منيرة (افتراضي: false) */
+  names?: boolean;
   normalizeOptions?: NormalizeOptions;
 }
 
@@ -74,7 +76,7 @@ export function isArabic(text: unknown): boolean;
 export interface HighlightPart { text: string; match: boolean; }
 export function highlight(text: string, query: string, options?: MatchOptions & { fuzzy?: boolean }): HighlightPart[];
 export function highlightHTML(text: string, query: string, options?: MatchOptions & { fuzzy?: boolean; tag?: string }): string;
-export function distance(a: string, b: string, options?: { confusable?: boolean }): number;
+export function distance(a: string, b: string, options?: { confusable?: boolean; names?: boolean }): number;
 export function fixKeyboard(text: unknown, options?: { to?: 'ar' | 'en' | 'auto' }): string;
 export function areConfusable(a: string, b: string): boolean;
 export function similarity(a: string, b: string, options?: NormalizeOptions): number;

@@ -157,29 +157,32 @@ export function fixKeyboard(text, options = {}) {
 // تبديل حرف بشبيهه يُحسب نص خطأ بدل خطأ كامل
 const CONFUSABLE = [['ض', 'ظ'], ['ذ', 'ز'], ['ذ', 'د'], ['ث', 'س'], ['ث', 'ت'], ['ص', 'س'], ['ط', 'ت'], ['ق', 'غ'], ['ح', 'ه']];
 const CONF = new Set(CONFUSABLE.flatMap(([a, b]) => [a + b, b + a]));
-const subCost = (x, y) => (x === y ? 0 : CONF.has(x + y) ? 0.5 : 1);
 
 /** هل الحرفين من الحروف اللي تتلخبط؟ areConfusable('ض', 'ظ') === true */
 export function areConfusable(a, b) {
   return CONF.has(String(a) + String(b));
 }
 
-/** مسافة ليفنشتاين: عدد التعديلات (إضافة/حذف/تبديل حرف) بين نصين */
+/**
+ * مسافة ليفنشتاين: عدد التعديلات (إضافة/حذف/تبديل حرف) بين نصين
+ * { confusable: true }: الحرف الشبيه ونسيان الهمزة "ء" = نص خطأ
+ * { names: true }: نفسها، بس أي حرف زايد أو ناقص أو مختلف (غير الشبيه) = 10، يعني اسم ثاني
+ */
 export function distance(a, b, options = {}) {
-  const weighted = options.confusable === true;
+  const names = options.names === true;
+  const weighted = names || options.confusable === true;
+  const HARD = names ? 10 : 1;
   a = [...String(a)]; b = [...String(b)];
+  const w = ch => (weighted && ch === 'ء' ? 0.5 : HARD);   // الهمزة اللي ناس كثير ما يكتبونها: سما = سماء
+  const sub = (x, y) => (x === y ? 0 : weighted && CONF.has(x + y) ? 0.5 : HARD);
   const m = a.length, n = b.length;
-  if (!m || !n) return Math.max(m, n);
-  const w = ch => (weighted && ch === 'ء' ? 0.5 : 1);
+  if (!m || !n) return [...a, ...b].reduce((t, ch) => t + w(ch), 0);
   let prev = [0];
   for (let j = 1; j <= n; j++) prev[j] = prev[j - 1] + w(b[j - 1]);
   for (let i = 1; i <= m; i++) {
     const cur = [prev[0] + w(a[i - 1])];
     for (let j = 1; j <= n; j++) {
-      const c = weighted ? subCost(a[i - 1], b[j - 1]) : (a[i - 1] === b[j - 1] ? 0 : 1);
-      const del = weighted && a[i - 1] === 'ء' ? 0.5 : 1;   // الهمزة اللي ناس كثير ما يكتبونها: سما = سماء
-      const ins = weighted && b[j - 1] === 'ء' ? 0.5 : 1;
-      cur[j] = Math.min(prev[j] + del, cur[j - 1] + ins, prev[j - 1] + c);
+      cur[j] = Math.min(prev[j] + w(a[i - 1]), cur[j - 1] + w(b[j - 1]), prev[j - 1] + sub(a[i - 1], b[j - 1]));
     }
     prev = cur;
   }
@@ -212,24 +215,29 @@ function limitFor(tol, a, b) {
  * 0 تطابق كامل، 1 الاسم موجود داخل الإجابة، 2 الإجابة جزء من الاسم،
  * 3+ تطابق مع أخطاء إملائية (الحرف الشبيه = نص خطأ)، Infinity ما فيه تطابق
  */
-function scorePair(n, toks, m, tol) {
+function scorePair(n, toks, m, tol, names = false) {
   if (n === m) return 0;
   // الأسماء المركّبة: عبدالرحمن = عبد الرحمن ، ابومحمد = أبو محمد
   const compact = x => x.replace(/ /g, '').replace(/(عبد|ابو|ابي|ام)ال/g, '$1');
   const nc = compact(n), mc = compact(m);
   if (nc === mc) return 0;   // عبدالله = عبد الله
-  if (m.length >= 4 && n.includes(m)) return 1;
+  // وضع الأسماء: الاسم لازم يكون كلمة كاملة، مو جزء من كلمة
+  if (!names && m.length >= 4 && n.includes(m)) return 1;
+  if (names && m.length >= 3 && (' ' + n + ' ').includes(' ' + m + ' ')) return 1;
   if (m.length >= 3 && toks.includes(m)) return 1;
   if (n.length >= 4 && (' ' + m + ' ').includes(' ' + n + ' ')) return 2;
+  const dist = (x, y) => distance(x, y, names ? { names: true } : { confusable: true });
+  // في وضع الأسماء: حرف شبيه واحد أو همزة للأسماء القصيرة، واثنين للطويلة، وما فيه غيرها
+  const lim = (x, y) => (names ? (Math.min(coreLen(x), coreLen(y)) <= 6 ? 0.5 : 1) : limitFor(tol, x, y));
   let best = Infinity;
   if (nc.length >= 3 && mc.length >= 3) {
-    const d = distance(nc, mc, { confusable: true });
-    if (d <= limitFor(tol, nc, mc)) best = 3 + d;
+    const d = dist(nc, mc);
+    if (d <= lim(nc, mc)) best = 3 + d;
   }
   for (const t of toks) {
     if (t.length >= 3 && m.length >= 3 && t !== n) {
-      const d = distance(t, m, { confusable: true });
-      if (d <= limitFor(tol, t, m) && 3 + d < best) best = 3 + d;
+      const d = dist(t, m);
+      if (d <= lim(t, m) && 3 + d < best) best = 3 + d;
     }
   }
   return best;
@@ -245,7 +253,7 @@ function queryVariants(raw, norm, opts, normNo) {
   const out = [{ n: base, penalty: 0, via: null }];
   const add = (n, penalty, via) => { if (n && [...n].length >= 2 && !out.some(v => v.n === n)) out.push({ n, penalty, via }); };
   add(normNo(raw), 0, null);   // نقارن كمان مع "ال" (المانيا = ألمانيا)
-  if (opts.prefixes !== false) {
+  if (opts.prefixes === true || (opts.prefixes !== false && opts.names !== true)) {
     add(base.replace(PREFIX, '$1'), 1, 'prefix');
     // و ب ل ف بدون "ال" (وجدة، بجدة): مطفية افتراضياً لأنها غالباً من أصل الكلمة (وردة، وزير، بحر)
     if (opts.conjunctions === true) add(base.replace(PREFIX1, '$1'), 1, 'prefix');
@@ -284,7 +292,7 @@ export function findBest(query, candidates, options = {}) {
   for (const c of prepCandidates(candidates, norm, normNo)) {
     let cd = Infinity, cv = null;
     for (const k of c.keys) for (const v of variants) {
-      const d = scorePair(v.n, v.toks, k, tol) + v.penalty;
+      const d = scorePair(v.n, v.toks, k, tol, options.names === true) + v.penalty;
       if (d < cd) { cd = d; cv = v.via; }
     }
     if (cd < bd) { bd = cd; best = c; via = cv; tie = false; }
@@ -316,7 +324,7 @@ export function search(query, candidates, options = {}) {
   for (const c of prepCandidates(candidates, norm, normNo)) {
     let best = Infinity, via = null;
     for (const k of c.keys) for (const v of variants) {
-      let d = scorePair(v.n, v.toks, k, tol);
+      let d = scorePair(v.n, v.toks, k, tol, options.names === true);
       if (d === Infinity && v.n && k.startsWith(v.n)) d = 2;   // بداية الكلمة تكفي في البحث
       d += v.penalty;
       if (d < best) { best = d; via = v.via; }

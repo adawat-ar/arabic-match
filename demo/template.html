@@ -85,6 +85,7 @@
       <div><label for="ma">الإجابة</label><input type="text" id="ma" value="السعوديه"></div>
       <div><label for="mb">الكلمة الصحيحة</label><input type="text" id="mb" value="المملكة العربية السعودية"></div>
     </div>
+    <div class="opts"><label><input type="checkbox" id="mnames">وضع الأسماء (يرفض محمد / محمود)</label></div>
     <div class="verdict" id="mout"></div>
     <div class="examples">أمثلة:
       <button data-a="مدرسه" data-b="مدرسة">مدرسه / مدرسة</button>
@@ -96,6 +97,8 @@
       <button data-a="عبدالله" data-b="عبد الله">عبدالله / عبد الله</button>
       <button data-a="بالرياض" data-b="الرياض">بالرياض / الرياض</button>
       <button data-a="hgvdhq" data-b="الرياض">hgvdhq / الرياض</button>
+      <button data-a="محمد" data-b="محمود" data-names="1">محمد / محمود (أسماء)</button>
+      <button data-a="اسامه" data-b="أسامة" data-names="1">اسامه / أسامة (أسماء)</button>
     </div>
   </section>
 
@@ -210,14 +213,14 @@ $('ntext').oninput = runNorm; runNorm();
 // المطابقة
 function runMatch() {
   const a = $('ma').value, b = $('mb').value;
-  const r = ArabicMatch.findBest(a, [b]);
+  const r = ArabicMatch.findBest(a, [b], { names: $('mnames').checked });
   const sim = Math.round(ArabicMatch.similarity(a, b) * 100);
   const why = !r ? '' : r.via === 'keyboard' ? 'الكيبورد كان على اللغة الغلط' : r.via === 'prefix' ? 'بعد حذف الحرف اللي قبل "ال"' : r.exact ? 'تطابق كامل بعد التطبيع' : r.score === 1 ? 'الكلمة موجودة داخل الإجابة' : r.score === 2 ? 'الإجابة جزء من الكلمة' : (r.score - 3 === 0.5 ? 'مع حرف متشابه' : 'مع أخطاء إملائية بسيطة');
   $('mout').className = 'verdict ' + (r ? 'ok' : 'no');
   $('mout').innerHTML = `<span>${r ? 'متطابقة' : 'غير متطابقة'}</span><small>${esc(why)}${r && r.via ? '' : (why ? ' · ' : '') + 'التشابه ' + sim + '%'}</small>`;
 }
-$('ma').oninput = runMatch; $('mb').oninput = runMatch;
-document.querySelectorAll('.examples button[data-a]').forEach(b => b.onclick = () => { $('ma').value = b.dataset.a; $('mb').value = b.dataset.b; runMatch(); });
+$('ma').oninput = runMatch; $('mb').oninput = runMatch; $('mnames').onchange = runMatch;
+document.querySelectorAll('.examples button[data-a]').forEach(b => b.onclick = () => { $('ma').value = b.dataset.a; $('mb').value = b.dataset.b; $('mnames').checked = !!b.dataset.names; runMatch(); });
 runMatch();
 
 // البحث
