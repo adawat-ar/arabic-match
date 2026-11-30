@@ -34,6 +34,10 @@ export interface MatchOptions {
   ignoreAlone?: string[];
   /** قبول الإجابة حتى لو طابقت أكثر من عنصر بنفس الدرجة */
   allowTies?: boolean;
+  /** تجربة الإجابة كأنها انكتبت واللغة غلط في الكيبورد (افتراضي: true) */
+  keyboard?: boolean;
+  /** تجربة الإجابة بدون الحروف اللي قبل "ال" مثل بالرياض (افتراضي: true) */
+  prefixes?: boolean;
   normalizeOptions?: NormalizeOptions;
 }
 
@@ -44,10 +48,14 @@ export interface MatchResult<T extends Candidate = Candidate> {
   /** 0 تطابق كامل، 1 الاسم داخل الإجابة، 2 الإجابة جزء من الاسم، 3+ أخطاء إملائية */
   score: number;
   exact: boolean;
+  /** كيف تطابقت: 'keyboard' (الكيبورد الغلط)، 'prefix' (حرف قبل "ال")، أو null */
+  via: 'keyboard' | 'prefix' | null;
 }
 
 export interface SearchOptions {
   tolerance?: number | ((length: number) => number);
+  keyboard?: boolean;
+  prefixes?: boolean;
   normalizeOptions?: NormalizeOptions;
   limit?: number;
 }
@@ -57,7 +65,9 @@ export function removeDiacritics(text: unknown): string;
 export function removeTatweel(text: unknown): string;
 export function normalizeDigits(text: unknown): string;
 export function isArabic(text: unknown): boolean;
-export function distance(a: string, b: string): number;
+export function distance(a: string, b: string, options?: { confusable?: boolean }): number;
+export function fixKeyboard(text: unknown, options?: { to?: 'ar' | 'en' | 'auto' }): string;
+export function areConfusable(a: string, b: string): boolean;
 export function similarity(a: string, b: string, options?: NormalizeOptions): number;
 export function findBest<T extends Candidate>(query: string, candidates: T[], options?: MatchOptions): MatchResult<T> | null;
 export function isMatch(a: string, b: string, options?: MatchOptions): boolean;
@@ -69,6 +79,8 @@ declare const _default: {
   removeTatweel: typeof removeTatweel;
   normalizeDigits: typeof normalizeDigits;
   isArabic: typeof isArabic;
+  fixKeyboard: typeof fixKeyboard;
+  areConfusable: typeof areConfusable;
   distance: typeof distance;
   similarity: typeof similarity;
   findBest: typeof findBest;

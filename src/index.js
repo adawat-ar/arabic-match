@@ -53,9 +53,9 @@ export function normalize(text, options = {}) {
   if (o.persian) s = s.replace(/ک/g, 'ك').replace(/[یۍې]/g, 'ي').replace(/گ/g, 'ك');
   if (o.digits) s = toWesternDigits(s);
   if (o.lowercase) s = s.toLowerCase();
-  if (o.punctuation) s = s.replace(/[^\p{L}\p{N}\s]/gu, ' ');
+  if (o.punctuation) s = s.replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ');   // \p{M}: نخلي الحركات لو المستخدم ما يبي يشيلها
   if (o.spaces) s = s.replace(/\s+/g, ' ').trim();
-  if (o.article) s = s.replace(/(^|\s)ال(?=\S{2,})/g, '$1');
+  if (o.article) s = s.replace(/(^|\s)ال(?!له(?:\s|$))(?=\S{2,})/g, '$1');   // ما نلمس لفظ الجلالة
   return s;
 }
 
@@ -79,17 +79,67 @@ export function isArabic(text) {
   return /[؀-ۿݐ-ݿࢠ-ࣿ]/.test(String(text ?? ''));
 }
 
+// ---------- الكيبورد الغلط ----------
+// لوحة المفاتيح العربية القياسية (Arabic 101): الحرف الإنجليزي -> الحرف العربي في نفس المكان
+const KB_EN_AR = {
+  q: 'ض', w: 'ص', e: 'ث', r: 'ق', t: 'ف', y: 'غ', u: 'ع', i: 'ه', o: 'خ', p: 'ح', '[': 'ج', ']': 'د',
+  a: 'ش', s: 'س', d: 'ي', f: 'ب', g: 'ل', h: 'ا', j: 'ت', k: 'ن', l: 'م', ';': 'ك', "'": 'ط',
+  z: 'ئ', x: 'ء', c: 'ؤ', v: 'ر', b: 'لا', n: 'ى', m: 'ة', ',': 'و', '.': 'ز', '/': 'ظ', '`': 'ذ',
+  H: 'أ', Y: 'إ', N: 'آ', G: 'لأ', T: 'لإ', B: 'لآ', '?': '؟', K: '،', P: '؛', J: 'ـ',
+};
+const KB_AR_EN = {};
+for (const [en, ar] of Object.entries(KB_EN_AR)) if (!(ar in KB_AR_EN)) KB_AR_EN[ar] = en.toLowerCase();
+
+const hasArabic = s => /[؀-ۿ]/.test(s);
+const hasLatin = s => /[A-Za-z]/.test(s);
+
+/**
+ * يصلّح النص اللي انكتب واللغة غلط في الكيبورد.
+ * fixKeyboard('hgvdhq') === 'الرياض'   ،   fixKeyboard('ثةشهم') === 'email'
+ * options.to: 'ar' أو 'en' أو 'auto' (الافتراضي: يحدد لحاله)
+ */
+export function fixKeyboard(text, options = {}) {
+  const s = String(text ?? '');
+  let to = options.to || 'auto';
+  if (to === 'auto') to = hasArabic(s) && !hasLatin(s) ? 'en' : 'ar';
+  if (to === 'ar') {
+    let out = '';
+    for (const ch of s) out += KB_EN_AR[ch] ?? KB_EN_AR[ch.toLowerCase()] ?? ch;
+    return out;
+  }
+  let out = '';
+  const chars = [...s];
+  for (let i = 0; i < chars.length; i++) {
+    const two = chars[i] + (chars[i + 1] || '');
+    if (KB_AR_EN[two]) { out += KB_AR_EN[two]; i++; continue; }   // لا ، لأ ...
+    out += KB_AR_EN[chars[i]] ?? chars[i];
+  }
+  return out;
+}
+
+// ---------- الحروف اللي تتلخبط في الكتابة واللهجة ----------
+// تبديل حرف بشبيهه يُحسب نص خطأ بدل خطأ كامل
+const CONFUSABLE = [['ض', 'ظ'], ['ذ', 'ز'], ['ذ', 'د'], ['ث', 'س'], ['ث', 'ت'], ['ص', 'س'], ['ط', 'ت'], ['ق', 'غ'], ['ح', 'ه']];
+const CONF = new Set(CONFUSABLE.flatMap(([a, b]) => [a + b, b + a]));
+const subCost = (x, y) => (x === y ? 0 : CONF.has(x + y) ? 0.5 : 1);
+
+/** هل الحرفين من الحروف اللي تتلخبط؟ areConfusable('ض', 'ظ') === true */
+export function areConfusable(a, b) {
+  return CONF.has(String(a) + String(b));
+}
+
 /** مسافة ليفنشتاين: عدد التعديلات (إضافة/حذف/تبديل حرف) بين نصين */
-export function distance(a, b) {
+export function distance(a, b, options = {}) {
+  const weighted = options.confusable === true;
   a = [...String(a)]; b = [...String(b)];
-  if (a.join('') === b.join('')) return 0;
   const m = a.length, n = b.length;
   if (!m || !n) return Math.max(m, n);
   let prev = Array.from({ length: n + 1 }, (_, j) => j);
   for (let i = 1; i <= m; i++) {
     const cur = [i];
     for (let j = 1; j <= n; j++) {
-      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      const c = weighted ? subCost(a[i - 1], b[j - 1]) : (a[i - 1] === b[j - 1] ? 0 : 1);
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + c);
     }
     prev = cur;
   }
@@ -98,38 +148,65 @@ export function distance(a, b) {
 
 /** نسبة التشابه بين نصين بعد التطبيع، من 0 إلى 1 */
 export function similarity(a, b, options = {}) {
-  const x = normalize(a, { article: true, ...options });
-  const y = normalize(b, { article: true, ...options });
+  const x = normalize(a, { article: true, ...options }).replace(/ /g, '');
+  const y = normalize(b, { article: true, ...options }).replace(/ /g, '');
   const len = Math.max([...x].length, [...y].length);
   if (!len) return 1;
-  return 1 - distance(x, y) / len;
+  return 1 - distance(x, y, { confusable: true }) / len;
 }
 
 // كم خطأ إملائي نسمح فيه حسب طول الكلمة
 const defaultTolerance = len => (len <= 3 ? 0 : len <= 6 ? 1 : 2);
 
+// الحد المسموح: الكلمات القصيرة (3 حروف) تقبل حرف شبيه واحد بس
+function limitFor(tol, a, b) {
+  const lim = Math.min(tol(a.length), tol(b.length));
+  return lim === 0 && Math.min(a.length, b.length) >= 3 ? 0.5 : lim;
+}
+
 /*
  * درجة المطابقة (الأقل أفضل):
  * 0 تطابق كامل، 1 الاسم موجود داخل الإجابة، 2 الإجابة جزء من الاسم،
- * 3+ تطابق مع أخطاء إملائية، Infinity ما فيه تطابق
+ * 3+ تطابق مع أخطاء إملائية (الحرف الشبيه = نص خطأ)، Infinity ما فيه تطابق
  */
 function scorePair(n, toks, m, tol) {
   if (n === m) return 0;
+  // الأسماء المركّبة: عبدالرحمن = عبد الرحمن ، ابومحمد = أبو محمد
+  const compact = x => x.replace(/ /g, '').replace(/(عبد|ابو|ابي|ام)ال/g, '$1');
+  const nc = compact(n), mc = compact(m);
+  if (nc === mc) return 0;   // عبدالله = عبد الله
   if (m.length >= 4 && n.includes(m)) return 1;
   if (m.length >= 3 && toks.includes(m)) return 1;
   if (n.length >= 4 && (' ' + m + ' ').includes(' ' + n + ' ')) return 2;
   let best = Infinity;
-  if (n.length >= 4 && m.length >= 4) {
-    const d = distance(n, m);
-    if (d <= Math.min(tol(m.length), tol(n.length))) best = 3 + d;
+  if (nc.length >= 3 && mc.length >= 3) {
+    const d = distance(nc, mc, { confusable: true });
+    if (d <= limitFor(tol, nc, mc)) best = 3 + d;
   }
   for (const t of toks) {
-    if (t.length >= 4 && m.length >= 4) {
-      const d = distance(t, m);
-      if (d <= Math.min(tol(m.length), tol(t.length)) && 3 + d < best) best = 3 + d;
+    if (t.length >= 3 && m.length >= 3 && t !== n) {
+      const d = distance(t, m, { confusable: true });
+      if (d <= limitFor(tol, t, m) && 3 + d < best) best = 3 + d;
     }
   }
   return best;
+}
+
+// حروف قبل "ال": بالرياض، والرياض، للمدرسة
+const PREFIX = /(^|\s)(?:[وفبك]ال|لل)(?=\S{3,})/g;
+
+// صيغ ثانية للإجابة نجربها، كل وحدة مع "غرامة" تنضاف على الدرجة
+function queryVariants(raw, norm, opts) {
+  const base = norm(raw);
+  const out = [{ n: base, penalty: 0, via: null }];
+  const add = (n, penalty, via) => { if (n && [...n].length >= 2 && !out.some(v => v.n === n)) out.push({ n, penalty, via }); };
+  if (opts.prefixes !== false) add(base.replace(PREFIX, '$1'), 1, 'prefix');
+  if (opts.keyboard !== false) {
+    const s = String(raw ?? '');
+    if (hasLatin(s) && !hasArabic(s)) add(norm(fixKeyboard(s, { to: 'ar' })), 1, 'keyboard');
+    else if (hasArabic(s) && !hasLatin(s)) add(norm(fixKeyboard(s, { to: 'en' })), 1, 'keyboard');
+  }
+  return out.map(v => ({ ...v, toks: v.n.split(' ').filter(t => t.length >= 3) }));
 }
 
 function prepCandidates(candidates, norm) {
@@ -142,28 +219,30 @@ function prepCandidates(candidates, norm) {
 /**
  * يدوّر على أقرب عنصر للإجابة من قائمة.
  * candidates: نصوص، أو كائنات { value, aliases: [] }
- * يرجّع { value, item, index, score, exact } أو null
+ * يرجّع { value, item, index, score, exact, via } أو null
  */
 export function findBest(query, candidates, options = {}) {
   const { tolerance = defaultTolerance, ignoreAlone = [], allowTies = false, normalizeOptions = {} } = options;
   const norm = s => normalize(s, { article: true, ...normalizeOptions });
   const tol = typeof tolerance === 'number' ? () => tolerance : tolerance;
-  const n = norm(query);
+  const variants = queryVariants(query, norm, options);
+  const n = variants[0].n;
   if ([...n].length < 2) return null;
   const generic = new Set(ignoreAlone.map(norm)).has(n);
-  const toks = n.split(' ').filter(t => t.length >= 3);
-  let best = null, bd = Infinity, tie = false;
+  let best = null, bd = Infinity, via = null, tie = false;
   for (const c of prepCandidates(candidates, norm)) {
-    for (const k of c.keys) {
-      const d = scorePair(n, toks, k, tol);
-      if (d < bd) { bd = d; best = c; tie = false; }
-      else if (d === bd && best && c.index !== best.index && d < Infinity) tie = true;
+    let cd = Infinity, cv = null;
+    for (const k of c.keys) for (const v of variants) {
+      const d = scorePair(v.n, v.toks, k, tol) + v.penalty;
+      if (d < cd) { cd = d; cv = v.via; }
     }
+    if (cd < bd) { bd = cd; best = c; via = cv; tie = false; }
+    else if (cd === bd && best && cd < Infinity) tie = true;
   }
   if (bd === Infinity) return null;
   if (generic && bd > 0) return null;
   if (bd > 0 && tie && !allowTies) return null;
-  return { value: best.value, item: best.item, index: best.index, score: bd, exact: bd === 0 };
+  return { value: best.value, item: best.item, index: best.index, score: bd, exact: bd === 0, via };
 }
 
 /** هل النصين نفس الشي مع التسامح في الإملاء؟ isMatch('مدرسة', 'مدرسه') === true */
@@ -179,21 +258,21 @@ export function search(query, candidates, options = {}) {
   const { tolerance = defaultTolerance, normalizeOptions = {}, limit = Infinity } = options;
   const norm = s => normalize(s, { article: true, ...normalizeOptions });
   const tol = typeof tolerance === 'number' ? () => tolerance : tolerance;
-  const n = norm(query);
-  if (!n) return [];
-  const toks = n.split(' ').filter(t => t.length >= 3);
+  const variants = queryVariants(query, norm, options);
+  if (!variants[0].n) return [];
   const out = [];
   for (const c of prepCandidates(candidates, norm)) {
-    let best = Infinity;
-    for (const k of c.keys) {
-      let d = scorePair(n, toks, k, tol);
-      if (d === Infinity && k.startsWith(n)) d = 2;   // بداية الكلمة تكفي في البحث
-      if (d < best) best = d;
+    let best = Infinity, via = null;
+    for (const k of c.keys) for (const v of variants) {
+      let d = scorePair(v.n, v.toks, k, tol);
+      if (d === Infinity && v.n && k.startsWith(v.n)) d = 2;   // بداية الكلمة تكفي في البحث
+      d += v.penalty;
+      if (d < best) { best = d; via = v.via; }
     }
-    if (best < Infinity) out.push({ value: c.value, item: c.item, index: c.index, score: best });
+    if (best < Infinity) out.push({ value: c.value, item: c.item, index: c.index, score: best, via });
   }
   out.sort((a, b) => a.score - b.score || a.index - b.index);
   return out.slice(0, limit);
 }
 
-export default { normalize, removeDiacritics, removeTatweel, normalizeDigits, isArabic, distance, similarity, findBest, isMatch, search };
+export default { normalize, removeDiacritics, removeTatweel, normalizeDigits, isArabic, fixKeyboard, areConfusable, distance, similarity, findBest, isMatch, search };

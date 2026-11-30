@@ -101,3 +101,57 @@ test('search: يرتب النتائج', () => {
   assert.equal(search('', ['جدة']).length, 0);
   assert.equal(search('دم', ['الدمام', 'جدة'])[0].value, 'الدمام');
 });
+
+// ---------- الإصدار 0.2.0 ----------
+import { fixKeyboard, areConfusable } from '../src/index.js';
+
+test('fixKeyboard: إنجليزي ← عربي وعربي ← إنجليزي', () => {
+  assert.equal(fixKeyboard('hgvdhq'), 'الرياض');
+  assert.equal(fixKeyboard('lpl]'), 'محمد');
+  assert.equal(fixKeyboard('ثةشهم'), 'email');
+  assert.equal(fixKeyboard('لاشدنس'), 'ba]ks');
+  assert.equal(fixKeyboard('hgvdhq', { to: 'en' }), 'hgvdhq');
+  assert.equal(fixKeyboard(''), '');
+});
+
+test('المطابقة تفهم الكيبورد الغلط', () => {
+  const r = findBest('hgvdhq', ['جدة', 'الرياض', 'الدمام']);
+  assert.equal(r.value, 'الرياض');
+  assert.equal(r.via, 'keyboard');
+  assert.equal(r.exact, false);
+  assert.equal(findBest('ثةشهم', ['email', 'phone']).value, 'email');
+  assert.equal(search('[]m', ['جدة', 'الرياض'])[0].value, 'جدة');
+  assert.equal(findBest('hgvdhq', ['الرياض'], { keyboard: false }), null);
+});
+
+test('الحروف اللي تتلخبط تنحسب نص خطأ', () => {
+  assert.ok(areConfusable('ض', 'ظ'));
+  assert.ok(!areConfusable('ر', 'ن'));
+  assert.equal(distance('ضابط', 'ظابط', { confusable: true }), 0.5);
+  assert.equal(distance('ضابط', 'ظابط'), 1);
+  assert.ok(isMatch('ظابط', 'ضابط'));
+  assert.ok(isMatch('زهب', 'ذهب'));          // كلمة قصيرة: حرف شبيه واحد مقبول
+  assert.ok(isMatch('مصتشفى', 'مستشفى'));
+  assert.ok(!isMatch('قطر', 'قطن'));          // حرف مو شبيه: مرفوض
+  assert.ok(!isMatch('سلام', 'ثلاث'));
+});
+
+test('الأسماء المركّبة', () => {
+  assert.equal(findBest('عبدالله', ['عبد الله']).score, 0);
+  assert.equal(findBest('عبد الرحمن', ['عبدالرحمن']).score, 0);
+  assert.equal(findBest('ابومحمد', ['أبو محمد']).score, 0);
+  assert.equal(findBest('ابو الحسن', ['أبوالحسن']).score, 0);
+  assert.equal(normalize('عبد الله', { article: true }), 'عبد الله');
+});
+
+test('الحروف قبل "ال"', () => {
+  assert.equal(findBest('بالرياض', ['جدة', 'الرياض']).value, 'الرياض');
+  assert.equal(findBest('للمدرسة', ['المدرسة']).value, 'المدرسة');
+  assert.equal(findBest('والدمام', ['الدمام', 'جدة']).value, 'الدمام');
+  assert.ok(!isMatch('بالون', 'ون'));         // ما نقص من الكلمات العادية
+});
+
+test('إبقاء التشكيل ما يقطّع الكلمة', () => {
+  assert.equal(normalize('مُحَمَّدٌ', { diacritics: false }), 'مُحَمَّدٌ');
+  assert.equal(normalize('مُحَمَّدٌ!', { diacritics: false }), 'مُحَمَّدٌ');
+});
