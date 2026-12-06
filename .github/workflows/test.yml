@@ -21,3 +21,20 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: node scripts/build.js
       - run: node --test
+
+  dart:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dart
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: dart-lang/setup-dart@v1
+      - name: نسخة Dart لازم تطلع نفس نتائج جافاسكربت
+        run: node ../scripts/dart-vectors.mjs && git diff --exit-code test/vectors.json
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - run: dart test

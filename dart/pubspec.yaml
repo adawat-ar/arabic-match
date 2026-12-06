@@ -1,0 +1,14 @@
+name: arabic_match
+description: Arabic text normalization and fuzzy matching that tolerates spelling mistakes, hamza and taa marbuta variants, wrong keyboard layout, and Arabic/English name spellings (Mohammed = محمد).
+version: 0.6.0
+homepage: https://adawat-ar.github.io/arabic-match
+repository: https://github.com/adawat-ar/arabic-match
+issue_tracker: https://github.com/adawat-ar/arabic-match/issues
+topics: [arabic, fuzzy-search, normalization, text, search]
+
+environment:
+  sdk: ^3.5.0
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^5.0.0
