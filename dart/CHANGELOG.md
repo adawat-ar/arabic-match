@@ -1,7 +1,11 @@
+## 0.6.2
+
+- English README and changelog. No code changes.
+
 ## 0.6.1
 
 - Same version number as the other languages, shared emoji highlighting tests, formatted code. No behavior changes.
 
 ## 0.6.0
 
-- أول إصدار لـ Dart و Flutter، بنفس دوال ونتائج arabic-match 0.6.0 على npm: التطبيع، المطابقة والبحث، الكيبورد الغلط، الحروف المتشابهة، وضع الأسماء، الأسماء بين العربي والإنجليزي، والتظليل.
+- First release for Dart and Flutter, with the same functions and results as arabic-match 0.6.0 on npm: normalization, matching and search, wrong keyboard layout, easily confused letters, names mode, Arabic and English names, and highlighting.
