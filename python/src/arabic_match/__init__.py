@@ -25,7 +25,7 @@ from ._core import (
 )
 from ._translit import is_same_name, translit_distance
 
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 
 __all__ = [
     "Match",

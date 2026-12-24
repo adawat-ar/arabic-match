@@ -27,12 +27,16 @@ const _keepAl = {
   'الزاميه',
   'الله'
 };
-String _light(String w) => w.replaceAll(RegExp('[أإآٱ]'), 'ا').replaceAll('ة', 'ه').replaceAll('ى', 'ي');
+String _light(String w) => w
+    .replaceAll(RegExp('[أإآٱ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ى', 'ي');
 final _mark = RegExp(r'\p{M}', unicode: true);
 
 String _stripArticle(String s, List<String> extra) {
   final keep = extra.isEmpty ? _keepAl : {..._keepAl, ...extra.map(_light)};
-  return s.replaceAllMapped(RegExp(r'(?<![\p{L}\p{M}])ال([\p{L}\p{M}]+)', unicode: true), (m) {
+  return s.replaceAllMapped(
+      RegExp(r'(?<![\p{L}\p{M}])ال([\p{L}\p{M}]+)', unicode: true), (m) {
     final w = m[0]!, rest = m[1]!;
     if (rest.replaceAll(_mark, '').runes.length < 2) return w;
     if (keep.contains(_light(w).replaceAll(_mark, ''))) return w;
@@ -58,16 +62,21 @@ String removeDiacritics(String? text) => (text ?? '').replaceAll(_diac, '');
 String removeTatweel(String? text) => (text ?? '').replaceAll('ـ', '');
 
 /// يحوّل الأرقام العربية والفارسية للأرقام الغربية: ٢٠٢٦ ← 2026، ومعها الفاصلة العشرية ٫ وفاصل الآلاف ٬
-String normalizeDigits(String? text) =>
-    toWesternDigits(text ?? '').replaceAllMapped(RegExp(r'(\d)٫(?=\d)'), (m) => '${m[1]}.').replaceAllMapped(RegExp(r'(\d)٬(?=\d)'), (m) => '${m[1]},');
+String normalizeDigits(String? text) => toWesternDigits(text ?? '')
+    .replaceAllMapped(RegExp(r'(\d)٫(?=\d)'), (m) => '${m[1]}.')
+    .replaceAllMapped(RegExp(r'(\d)٬(?=\d)'), (m) => '${m[1]},');
 
 /// يحوّل الأرقام الغربية للعربية: 2026 ← ٢٠٢٦. persian: ۲۰۲۶. separators: ٣٫٥ و ١٬٠٠٠
-String toArabicDigits(String? text, {bool persian = false, bool separators = false}) {
+String toArabicDigits(String? text,
+    {bool persian = false, bool separators = false}) {
   final set = persian ? _faD : _arD;
-  var s = (text ?? '').replaceAllMapped(RegExp('[0-9]'), (m) => set[m[0]!.codeUnitAt(0) - 48]);
+  var s = (text ?? '')
+      .replaceAllMapped(RegExp('[0-9]'), (m) => set[m[0]!.codeUnitAt(0) - 48]);
   if (separators) {
     final d = '[$set]';
-    s = s.replaceAllMapped(RegExp('($d)\\.(?=$d)'), (m) => '${m[1]}٫').replaceAllMapped(RegExp('($d),(?=$d)'), (m) => '${m[1]}٬');
+    s = s
+        .replaceAllMapped(RegExp('($d)\\.(?=$d)'), (m) => '${m[1]}٫')
+        .replaceAllMapped(RegExp('($d),(?=$d)'), (m) => '${m[1]}٬');
   }
   return s;
 }
@@ -95,10 +104,17 @@ String normalize(String? text,
   if (taMarbuta) s = s.replaceAll('ة', 'ه');
   if (alefMaqsura) s = s.replaceAll('ى', 'ي');
   if (hamza) s = s.replaceAll('ؤ', 'و').replaceAll('ئ', 'ي');
-  if (persian) s = s.replaceAll('ک', 'ك').replaceAll(RegExp('[یۍې]'), 'ي').replaceAll('گ', 'ك');
+  if (persian) {
+    s = s
+        .replaceAll('ک', 'ك')
+        .replaceAll(RegExp('[یۍې]'), 'ي')
+        .replaceAll('گ', 'ك');
+  }
   if (digits) s = toWesternDigits(s);
   if (lowercase) s = s.toLowerCase();
-  if (punctuation) s = s.replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true), ' ');
+  if (punctuation) {
+    s = s.replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true), ' ');
+  }
   if (spaces) s = s.replaceAll(RegExp(r'\s+'), ' ').trim();
   return s;
 }
@@ -205,12 +221,15 @@ final Set<String> _conf = {
 bool areConfusable(String a, String b) => _conf.contains(a + b);
 
 /// مسافة ليفنشتاين. confusable: الحرف الشبيه ونسيان الهمزة = نص خطأ. names: أي اختلاف ثاني = 10
-double distance(String a0, String b0, {bool confusable = false, bool names = false}) {
+double distance(String a0, String b0,
+    {bool confusable = false, bool names = false}) {
   final weighted = names || confusable;
   final hard = names ? 10.0 : 1.0;
-  final a = a0.runes.map(String.fromCharCode).toList(), b = b0.runes.map(String.fromCharCode).toList();
+  final a = a0.runes.map(String.fromCharCode).toList(),
+      b = b0.runes.map(String.fromCharCode).toList();
   double w(String c) => weighted && c == 'ء' ? 0.5 : hard;
-  double sub(String x, String y) => x == y ? 0 : (weighted && _conf.contains(x + y) ? 0.5 : hard);
+  double sub(String x, String y) =>
+      x == y ? 0 : (weighted && _conf.contains(x + y) ? 0.5 : hard);
   if (a.isEmpty || b.isEmpty) return [...a, ...b].fold(0.0, (t, c) => t + w(c));
   var prev = List<double>.filled(b.length + 1, 0);
   for (var j = 1; j <= b.length; j++) {
@@ -220,7 +239,9 @@ double distance(String a0, String b0, {bool confusable = false, bool names = fal
     final cur = List<double>.filled(b.length + 1, 0);
     cur[0] = prev[0] + w(a[i - 1]);
     for (var j = 1; j <= b.length; j++) {
-      final x = prev[j] + w(a[i - 1]), y = cur[j - 1] + w(b[j - 1]), z = prev[j - 1] + sub(a[i - 1], b[j - 1]);
+      final x = prev[j] + w(a[i - 1]),
+          y = cur[j - 1] + w(b[j - 1]),
+          z = prev[j - 1] + sub(a[i - 1], b[j - 1]);
       cur[j] = x < y ? (x < z ? x : z) : (y < z ? y : z);
     }
     prev = cur;
@@ -245,16 +266,20 @@ double defaultTolerance(int len) => len <= 3
     : len <= 6
         ? 1
         : 2;
-int _coreLen(String x) => x.replaceAllMapped(RegExp(r'(^| )ال(?=\S{2})'), (m) => m[1]!).length;
+int _coreLen(String x) =>
+    x.replaceAllMapped(RegExp(r'(^| )ال(?=\S{2})'), (m) => m[1]!).length;
 double _limitFor(Tolerance tol, String a, String b) {
   final la = _coreLen(a), lb = _coreLen(b);
   final lim = tol(la) < tol(lb) ? tol(la) : tol(lb);
   return lim == 0 && (la < lb ? la : lb) >= 3 ? 0.5 : lim;
 }
 
-String _compact(String x) => x.replaceAll(' ', '').replaceAllMapped(RegExp('(عبد|ابو|ابي|ام)ال'), (m) => m[1]!);
+String _compact(String x) => x
+    .replaceAll(' ', '')
+    .replaceAllMapped(RegExp('(عبد|ابو|ابي|ام)ال'), (m) => m[1]!);
 
-double _scorePair(String n, List<String> toks, String m, Tolerance tol, bool names) {
+double _scorePair(
+    String n, List<String> toks, String m, Tolerance tol, bool names) {
   if (n == m) return 0;
   final nc = _compact(n), mc = _compact(m);
   if (nc == mc) return 0;
@@ -262,8 +287,11 @@ double _scorePair(String n, List<String> toks, String m, Tolerance tol, bool nam
   if (names && m.length >= 3 && ' $n '.contains(' $m ')) return 1;
   if (m.length >= 3 && toks.contains(m)) return 1;
   if (n.length >= 4 && ' $m '.contains(' $n ')) return 2;
-  double dist(String x, String y) => names ? distance(x, y, names: true) : distance(x, y, confusable: true);
-  double lim(String x, String y) => names ? ((_coreLen(x) < _coreLen(y) ? _coreLen(x) : _coreLen(y)) <= 6 ? 0.5 : 1) : _limitFor(tol, x, y);
+  double dist(String x, String y) =>
+      names ? distance(x, y, names: true) : distance(x, y, confusable: true);
+  double lim(String x, String y) => names
+      ? ((_coreLen(x) < _coreLen(y) ? _coreLen(x) : _coreLen(y)) <= 6 ? 0.5 : 1)
+      : _limitFor(tol, x, y);
   var best = double.infinity;
   if (nc.length >= 3 && mc.length >= 3) {
     final d = dist(nc, mc);
@@ -286,20 +314,29 @@ class _Var {
   final double penalty;
   final String? via;
   final List<String> toks;
-  _Var(this.n, this.penalty, this.via) : toks = n.split(' ').where((t) => t.length >= 3).toList();
+  _Var(this.n, this.penalty, this.via)
+      : toks = n.split(' ').where((t) => t.length >= 3).toList();
 }
 
-List<_Var> _variants(String raw, {bool? prefixes, bool conjunctions = false, bool keyboard = true, bool names = false}) {
+List<_Var> _variants(String raw,
+    {bool? prefixes,
+    bool conjunctions = false,
+    bool keyboard = true,
+    bool names = false}) {
   final base = _na(raw);
   final out = [_Var(base, 0, null)];
   void add(String n, double p, String? via) {
-    if (n.isNotEmpty && n.runes.length >= 2 && !out.any((v) => v.n == n)) out.add(_Var(n, p, via));
+    if (n.isNotEmpty && n.runes.length >= 2 && !out.any((v) => v.n == n)) {
+      out.add(_Var(n, p, via));
+    }
   }
 
   add(_nn(raw), 0, null);
   if (prefixes == true || (prefixes != false && !names)) {
     add(base.replaceAllMapped(_prefix, (m) => m[1]!), 1, 'prefix');
-    if (conjunctions) add(base.replaceAllMapped(_prefix1, (m) => m[1]!), 1, 'prefix');
+    if (conjunctions) {
+      add(base.replaceAllMapped(_prefix1, (m) => m[1]!), 1, 'prefix');
+    }
   }
   if (keyboard) {
     if (_hasLat(raw) && !_hasAr(raw)) {
@@ -315,7 +352,8 @@ class Candidate {
   final String value;
   final List<String> aliases;
   const Candidate(this.value, [this.aliases = const []]);
-  List<String> get names => [value, ...aliases].where((x) => x.isNotEmpty).toList();
+  List<String> get names =>
+      [value, ...aliases].where((x) => x.isNotEmpty).toList();
 }
 
 class Match {
@@ -326,10 +364,12 @@ class Match {
   const Match(this.value, this.index, this.score, this.via);
   bool get exact => score == 0;
   @override
-  String toString() => 'Match($value, score: ${score == score.roundToDouble() ? score.toInt() : score}${via == null ? '' : ', via: $via'})';
+  String toString() =>
+      'Match($value, score: ${score == score.roundToDouble() ? score.toInt() : score}${via == null ? '' : ', via: $via'})';
 }
 
-List<String> _keys(Candidate c) => {...c.names.map(_na), ...c.names.map(_nn)}.toList();
+List<String> _keys(Candidate c) =>
+    {...c.names.map(_na), ...c.names.map(_nn)}.toList();
 
 // اسم لاتيني مقابل اسم عربي (أو العكس): Mohammed = محمد
 double _translitScore(String q, List<String> names) {
@@ -348,13 +388,19 @@ double _translitScore(String q, List<String> names) {
   return best;
 }
 
-(double, String?) _score(List<_Var> vs, Candidate c, String query, Tolerance tol, bool names, bool isSearch) {
+(double, String?) _score(List<_Var> vs, Candidate c, String query,
+    Tolerance tol, bool names, bool isSearch) {
   var best = double.infinity;
   String? via;
   for (final k in _keys(c)) {
     for (final v in vs) {
       var d = _scorePair(v.n, v.toks, k, tol, names);
-      if (isSearch && d == double.infinity && v.n.isNotEmpty && k.startsWith(v.n)) d = 2; // بداية الكلمة تكفي في البحث
+      if (isSearch &&
+          d == double.infinity &&
+          v.n.isNotEmpty &&
+          k.startsWith(v.n)) {
+        d = 2; // بداية الكلمة تكفي في البحث
+      }
       d += v.penalty;
       if (d < best) {
         best = d;
@@ -383,7 +429,11 @@ Match? findBest(String query, List<Candidate> candidates,
     bool? prefixes,
     bool conjunctions = false,
     bool keyboard = true}) {
-  final vs = _variants(query, prefixes: prefixes, conjunctions: conjunctions, keyboard: keyboard, names: names);
+  final vs = _variants(query,
+      prefixes: prefixes,
+      conjunctions: conjunctions,
+      keyboard: keyboard,
+      names: names);
   final n = vs[0].n;
   if (n.runes.length < 2) return null;
   final generic = ignoreAlone.map(_na).contains(n);
@@ -408,26 +458,53 @@ Match? findBest(String query, List<Candidate> candidates,
 }
 
 /// يدوّر على أقرب نص من قائمة نصوص
-Match? findBestIn(String query, List<String> candidates, {bool names = false}) => findBest(query, candidates.map((e) => Candidate(e)).toList(), names: names);
+Match? findBestIn(String query, List<String> candidates,
+        {bool names = false}) =>
+    findBest(query, candidates.map((e) => Candidate(e)).toList(), names: names);
 
 /// هل النصين نفس الشي مع التسامح في الإملاء؟ isMatch('مدرسة', 'مدرسه') == true
-bool isMatch(String a, String b, {bool names = false, bool? prefixes, bool conjunctions = false, bool keyboard = true}) =>
-    findBest(a, [Candidate(b)], names: names, prefixes: prefixes, conjunctions: conjunctions, keyboard: keyboard) != null;
+bool isMatch(String a, String b,
+        {bool names = false,
+        bool? prefixes,
+        bool conjunctions = false,
+        bool keyboard = true}) =>
+    findBest(a, [Candidate(b)],
+        names: names,
+        prefixes: prefixes,
+        conjunctions: conjunctions,
+        keyboard: keyboard) !=
+    null;
 
 /// يصفّي قائمة حسب نص البحث ويرتّبها من الأقرب للأبعد
 List<Match> search(String query, List<Candidate> candidates,
-    {Tolerance tolerance = defaultTolerance, int? limit, bool names = false, bool? prefixes, bool conjunctions = false, bool keyboard = true}) {
-  final vs = _variants(query, prefixes: prefixes, conjunctions: conjunctions, keyboard: keyboard, names: names);
+    {Tolerance tolerance = defaultTolerance,
+    int? limit,
+    bool names = false,
+    bool? prefixes,
+    bool conjunctions = false,
+    bool keyboard = true}) {
+  final vs = _variants(query,
+      prefixes: prefixes,
+      conjunctions: conjunctions,
+      keyboard: keyboard,
+      names: names);
   if (vs[0].n.isEmpty) return [];
   final out = <Match>[];
   for (var i = 0; i < candidates.length; i++) {
-    final (best, via) = _score(vs, candidates[i], query, tolerance, names, true);
-    if (best < double.infinity) out.add(Match(candidates[i].value, i, best, via));
+    final (best, via) =
+        _score(vs, candidates[i], query, tolerance, names, true);
+    if (best < double.infinity) {
+      out.add(Match(candidates[i].value, i, best, via));
+    }
   }
-  out.sort((a, b) => a.score != b.score ? a.score.compareTo(b.score) : a.index.compareTo(b.index));
+  out.sort((a, b) => a.score != b.score
+      ? a.score.compareTo(b.score)
+      : a.index.compareTo(b.index));
   return limit == null ? out : out.take(limit).toList();
 }
 
 /// نفس search بس على قائمة نصوص
-List<Match> searchIn(String query, List<String> candidates, {int? limit, bool names = false}) =>
-    search(query, candidates.map((e) => Candidate(e)).toList(), limit: limit, names: names);
+List<Match> searchIn(String query, List<String> candidates,
+        {int? limit, bool names = false}) =>
+    search(query, candidates.map((e) => Candidate(e)).toList(),
+        limit: limit, names: names);

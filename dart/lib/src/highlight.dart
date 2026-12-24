@@ -21,7 +21,12 @@ class Part {
 /// highlight('خُلِقْتَ طَلِيقًا كَطَيْفِ النَّسِيمِ', 'النسيم') ← [خُلِقْتَ طَلِيقًا كَطَيْفِ ][النَّسِيمِ]
 List<Part> highlight(String? text, String? query, {bool fuzzy = true}) {
   final src = (text ?? '').runes.map(String.fromCharCode).toList();
-  final q = (query ?? '').runes.map((r) => _charKey(String.fromCharCode(r))).join().replaceAll(RegExp(r'\s+'), ' ').trim();
+  final q = (query ?? '')
+      .runes
+      .map((r) => _charKey(String.fromCharCode(r)))
+      .join()
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
   if (src.isEmpty) return [];
   if (q.isEmpty) return [Part(src.join(), false)];
 
@@ -62,13 +67,18 @@ List<Part> highlight(String? text, String? query, {bool fuzzy = true}) {
       final a = words[w][0], b = words[w + k - 1][1];
       if (exact.any((e) => e[0] < b && e[1] > a)) continue;
       final piece = src.sublist(a, b).join();
-      if (findBest(piece, [Candidate(query!)], keyboard: false) != null) spans.add([a, b]);
+      if (findBest(piece, [Candidate(query!)], keyboard: false) != null) {
+        spans.add([a, b]);
+      }
     }
   }
   if (spans.isEmpty) return [Part(src.join(), false)];
 
   for (final sp in spans) {
-    while (sp[1] < src.length && _charKey(src[sp[1]]) == '' && src[sp[1]] != ' ' && _isWord(src[sp[1]])) {
+    while (sp[1] < src.length &&
+        _charKey(src[sp[1]]) == '' &&
+        src[sp[1]] != ' ' &&
+        _isWord(src[sp[1]])) {
       sp[1]++;
     }
   }
@@ -93,7 +103,18 @@ List<Part> highlight(String? text, String? query, {bool fuzzy = true}) {
 }
 
 /// نفس highlight بس يرجّع HTML جاهز، والكلمة داخل <mark>، والنص محمي من الأكواد
-String highlightHTML(String? text, String? query, {String tag = 'mark', bool fuzzy = true}) {
-  String esc(String s) => s.replaceAllMapped(RegExp('[&<>"\']'), (m) => const {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[m[0]]!);
-  return highlight(text, query, fuzzy: fuzzy).map((p) => p.match ? '<$tag>${esc(p.text)}</$tag>' : esc(p.text)).join();
+String highlightHTML(String? text, String? query,
+    {String tag = 'mark', bool fuzzy = true}) {
+  String esc(String s) => s.replaceAllMapped(
+      RegExp('[&<>"\']'),
+      (m) => const {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+          }[m[0]]!);
+  return highlight(text, query, fuzzy: fuzzy)
+      .map((p) => p.match ? '<$tag>${esc(p.text)}</$tag>' : esc(p.text))
+      .join();
 }

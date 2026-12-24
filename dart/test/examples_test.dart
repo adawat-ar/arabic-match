@@ -4,7 +4,8 @@ import 'package:test/test.dart';
 
 void main() {
   test('README', () {
-    expect(normalize('قَالَ مُصْطَفَى: المـــدرسة ٢٠٢٦'), 'قال مصطفي المدرسه 2026');
+    expect(normalize('قَالَ مُصْطَفَى: المـــدرسة ٢٠٢٦'),
+        'قال مصطفي المدرسه 2026');
     expect(isMatch('مدرسه', 'مدرسة'), isTrue);
     expect(isMatch('برشلونا', 'برشلونة'), isTrue);
     expect(isMatch('قطر', 'قطن'), isFalse);
@@ -20,14 +21,20 @@ void main() {
         ])!
             .value,
         'الولايات المتحدة');
-    expect(searchIn('رياض', ['جدة', 'الرياض', 'الدمام']).map((m) => m.value), ['الرياض']);
+    expect(searchIn('رياض', ['جدة', 'الرياض', 'الدمام']).map((m) => m.value),
+        ['الرياض']);
     expect(isMatch('عبدالرحمن', 'عبد الرحمن', names: true), isTrue);
     expect(isMatch('محمد', 'محمود', names: true), isFalse);
     expect(isMatch('منير', 'منيرة', names: true), isFalse);
     expect(isSameName('Mohammed', 'محمد'), isTrue);
     expect(isSameName('Mo7amed', 'محمد'), isTrue);
     expect(isSameName('Hassan', 'حسين'), isFalse);
-    expect(highlight('خُلِقْتَ طَلِيقًا كَطَيْفِ النَّسِيمِ', 'النسيم').where((p) => p.match).map((p) => p.text), ['النَّسِيمِ']);
-    expect(highlightHTML('ذهبت إلى الرياض', 'الرياض'), 'ذهبت إلى <mark>الرياض</mark>');
+    expect(
+        highlight('خُلِقْتَ طَلِيقًا كَطَيْفِ النَّسِيمِ', 'النسيم')
+            .where((p) => p.match)
+            .map((p) => p.text),
+        ['النَّسِيمِ']);
+    expect(highlightHTML('ذهبت إلى الرياض', 'الرياض'),
+        'ذهبت إلى <mark>الرياض</mark>');
   });
 }

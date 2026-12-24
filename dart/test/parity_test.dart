@@ -6,15 +6,38 @@ import 'dart:io';
 import 'package:arabic_match/arabic_match.dart';
 import 'package:test/test.dart';
 
-Map<String, dynamic> _o(List a, int i) => i < a.length && a[i] is Map ? (a[i] as Map).cast<String, dynamic>() : {};
+Map<String, dynamic> _o(List a, int i) =>
+    i < a.length && a[i] is Map ? (a[i] as Map).cast<String, dynamic>() : {};
 List<Candidate> _cands(dynamic l) => [
       for (final c in l as List)
-        if (c is String) Candidate(c) else ...[Candidate(c['value'] as String, ((c['aliases'] ?? []) as List).cast<String>())]
+        if (c is String)
+          Candidate(c)
+        else ...[
+          Candidate(c['value'] as String,
+              ((c['aliases'] ?? []) as List).cast<String>())
+        ]
     ];
-dynamic _num(double x) => x.isInfinite ? 'Infinity' : (x == x.roundToDouble() ? x.toInt() : x);
-dynamic _match(Match? m) => m == null ? null : {'value': m.value, 'index': m.index, 'score': _num(m.score), 'via': m.via};
+dynamic _num(double x) =>
+    x.isInfinite ? 'Infinity' : (x == x.roundToDouble() ? x.toInt() : x);
+dynamic _match(Match? m) => m == null
+    ? null
+    : {
+        'value': m.value,
+        'index': m.index,
+        'score': _num(m.score),
+        'via': m.via
+      };
 
-final Set<String> _known = {'names', 'conjunctions', 'keyboard', 'prefixes', 'ignoreAlone', 'allowTies', 'tolerance', 'limit'};
+final Set<String> _known = {
+  'names',
+  'conjunctions',
+  'keyboard',
+  'prefixes',
+  'ignoreAlone',
+  'allowTies',
+  'tolerance',
+  'limit'
+};
 void _check(Map<String, dynamic> o) {
   for (final k in o.keys) {
     if (!_known.contains(k)) {
@@ -23,7 +46,9 @@ void _check(Map<String, dynamic> o) {
   }
 }
 
-Tolerance _tol(Map<String, dynamic> o) => o['tolerance'] is num ? (_) => (o['tolerance'] as num).toDouble() : defaultTolerance;
+Tolerance _tol(Map<String, dynamic> o) => o['tolerance'] is num
+    ? (_) => (o['tolerance'] as num).toDouble()
+    : defaultTolerance;
 
 dynamic call(String f, List a) {
   final o = _o(
@@ -52,7 +77,8 @@ dynamic call(String f, List a) {
     case 'normalizeDigits':
       return normalizeDigits(a[0]?.toString());
     case 'toArabicDigits':
-      return toArabicDigits(a[0]?.toString(), persian: o['persian'] ?? false, separators: o['separators'] ?? false);
+      return toArabicDigits(a[0]?.toString(),
+          persian: o['persian'] ?? false, separators: o['separators'] ?? false);
     case 'isArabic':
       return isArabic(a[0]?.toString());
     case 'fixKeyboard':
@@ -60,7 +86,8 @@ dynamic call(String f, List a) {
     case 'areConfusable':
       return areConfusable(a[0], a[1]);
     case 'distance':
-      return _num(distance(a[0], a[1], confusable: o['confusable'] ?? false, names: o['names'] ?? false));
+      return _num(distance(a[0], a[1],
+          confusable: o['confusable'] ?? false, names: o['names'] ?? false));
     case 'similarity':
       return _num(similarity(a[0], a[1]));
     case 'findBest':
@@ -76,7 +103,10 @@ dynamic call(String f, List a) {
     case 'isMatch':
       _check(o);
       return isMatch(a[0], a[1],
-          names: o['names'] ?? false, conjunctions: o['conjunctions'] ?? false, keyboard: o['keyboard'] ?? true, prefixes: o['prefixes']);
+          names: o['names'] ?? false,
+          conjunctions: o['conjunctions'] ?? false,
+          keyboard: o['keyboard'] ?? true,
+          prefixes: o['prefixes']);
     case 'search':
       _check(o);
       return [
@@ -91,14 +121,17 @@ dynamic call(String f, List a) {
       ];
     case 'highlight':
       return [
-        for (final p in highlight(a[0], a[1], fuzzy: o['fuzzy'] ?? true)) {'text': p.text, 'match': p.match}
+        for (final p in highlight(a[0], a[1], fuzzy: o['fuzzy'] ?? true))
+          {'text': p.text, 'match': p.match}
       ];
     case 'highlightHTML':
-      return highlightHTML(a[0], a[1], tag: o['tag'] ?? 'mark', fuzzy: o['fuzzy'] ?? true);
+      return highlightHTML(a[0], a[1],
+          tag: o['tag'] ?? 'mark', fuzzy: o['fuzzy'] ?? true);
     case 'translitDistance':
       return _num(translitDistance(a[0], a[1]));
     case 'isSameName':
-      return isSameName(a[0], a[1], threshold: (o['threshold'] ?? 0.6).toDouble());
+      return isSameName(a[0], a[1],
+          threshold: (o['threshold'] ?? 0.6).toDouble());
   }
   throw UnsupportedError(f);
 }
@@ -117,12 +150,14 @@ dynamic _strip(dynamic v) {
 }
 
 void main() {
-  final vectors = jsonDecode(File('test/vectors.json').readAsStringSync()) as List;
+  final vectors =
+      jsonDecode(File('test/vectors.json').readAsStringSync()) as List;
   test('${vectors.length} حالة من اختبارات جافاسكربت تطلع نفس النتيجة', () {
     final bad = <String>[];
     for (final v in vectors) {
       final f = v[0] as String, args = v[1] as List;
-      final got = jsonEncode(_strip(call(f, args))), want = jsonEncode(_strip(v[2]));
+      final got = jsonEncode(_strip(call(f, args))),
+          want = jsonEncode(_strip(v[2]));
       if (got != want) bad.add('$f$args\n  JS:   $want\n  Dart: $got');
     }
     expect(bad, isEmpty, reason: bad.take(5).join('\n'));
