@@ -1,6 +1,6 @@
 name: arabic_match
 description: Arabic text normalization and fuzzy matching. Tolerates typos, hamza and taa marbuta variants, wrong keyboard layout, and Arabic/English name spellings.
-version: 0.6.1
+version: 0.6.2
 homepage: https://adawat-ar.github.io/arabic-match
 repository: https://github.com/adawat-ar/arabic-match
 issue_tracker: https://github.com/adawat-ar/arabic-match/issues

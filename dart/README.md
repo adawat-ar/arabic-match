@@ -1,107 +1,142 @@
 # arabic_match
 
-Arabic text normalization and fuzzy matching for Dart and Flutter. It is the Dart version of the [`arabic-match`](https://www.npmjs.com/package/arabic-match) npm package and gives the same results; both versions are tested against the same 2,500+ cases.
+Arabic search and text matching that works the way people actually type. For Dart and Flutter, with no dependencies.
 
-<div dir="rtl">
+People write the same Arabic word in many ways: with or without hamza, with taa marbuta or haa, with or without diacritics. Comparing the strings directly misses all of them. `arabic_match` treats those spellings as equal and tolerates typos.
 
-مكتبة تخلي تطبيقك يفهم إن **"أحمد"** و**"احمد"** و**"أحْمَد"** نفس الكلمة، وتقبل الأخطاء الإملائية في البحث ومقارنة الإجابات. نفس مكتبة [arabic-match](https://github.com/adawat-ar/arabic-match) على npm، وتطلع نفس النتائج بالضبط.
+[العربية: الشرح الكامل](https://github.com/adawat-ar/arabic-match#readme) · [Live demo](https://adawat-ar.github.io/arabic-match/)
 
-- تفهم **الكيبورد الغلط**: `hgvdhq` تصير "الرياض"
-- تتسامح مع **الحروف المتشابهة**: "ظابط" تطابق "ضابط"
-- تفهم **الأسماء المركّبة**: "عبدالله" = "عبد الله"
-- تطابق **الأسماء بين العربي والإنجليزي**: Mohammed = محمد، وترفض Hassan مع حسين
-- **تظلل** الكلمة في النص المشكّل بدون ما تخرب تشكيله
-- بدون أي مكتبات خارجية، وتشتغل في Flutter (أندرويد وآيفون والويب) وفي Dart
+## Features
 
-## التثبيت
+- **Spelling variants:** hamza forms, taa marbuta, alef maqsura, diacritics, tatweel, and Arabic or Persian digits
+- **Typos:** the number of allowed mistakes grows with the length of the word, and short words must match closely
+- **Easily confused letters:** pairs such as `ض` and `ظ` count as half a mistake
+- **Wrong keyboard layout:** `hgvdhq` is recognized as `الرياض`
+- **People's names:** a strict mode that accepts spelling differences but rejects similar names
+- **Arabic and English names:** `Mohammed`, `Muhammad` and `Mo7amed` all match `محمد`
+- **Highlighting:** marks the match inside the original text and keeps its diacritics
 
-</div>
+## Install
 
 ```bash
-dart pub add arabic_match
-# أو في Flutter:
 flutter pub add arabic_match
 ```
 
-<div dir="rtl">
+For a Dart project without Flutter, use `dart pub add arabic_match`.
 
-## الاستخدام
+## Usage
 
-</div>
+### Compare two strings
 
 ```dart
 import 'package:arabic_match/arabic_match.dart';
 
-normalize('قَالَ مُصْطَفَى: المـــدرسة ٢٠٢٦'); // 'قال مصطفي المدرسه 2026'
-
-isMatch('مدرسه', 'مدرسة');       // true
-isMatch('برشلونا', 'برشلونة');   // true  (خطأ حرف واحد)
-isMatch('قطر', 'قطن');           // false (الكلمات القصيرة لازم تطابق بالضبط)
-isMatch('ظابط', 'ضابط');         // true  (ض وظ حروف متشابهة)
-isMatch('hgvdhq', 'الرياض');     // true  (الكيبورد كان على الإنجليزي)
-isMatch('بالرياض', 'الرياض');    // true
-
-fixKeyboard('hgvdhq');           // 'الرياض'
-toArabicDigits('عام 2026');      // 'عام ٢٠٢٦'
-
-findBest('امريكا', [
-  Candidate('الهند'),
-  Candidate('الولايات المتحدة', ['أمريكا']),
-]); // Match(الولايات المتحدة, score: 0)
-
-searchIn('رياض', ['جدة', 'الرياض', 'الدمام']); // [Match(الرياض, score: 0)]
+isMatch('مدرسه', 'مدرسة'); // true, taa marbuta written as haa
+isMatch('برشلونا', 'برشلونة'); // true, one typo
+isMatch('ظابط', 'ضابط'); // true, easily confused letters
+isMatch('hgvdhq', 'الرياض'); // true, typed with the English layout
+isMatch('قطر', 'قطن'); // false, different short words
 ```
 
-<div dir="rtl">
+### Search a list
 
-### مطابقة الأسماء
+`searchIn` filters a list and sorts it from the closest match to the furthest. Every `Match` has the `value`, its `index` in your list, and a `score` where 0 is an exact match.
 
-في وضع الأسماء `names: true` المكتبة تقبل اختلافات **الكتابة** بس، وترفض الأسماء المتقاربة:
+```dart
+final cities = ['جدة', 'الرياض', 'الدمام'];
 
-</div>
+searchIn('رياض', cities).first.value; // 'الرياض'
+```
+
+In a Flutter search field:
+
+```dart
+TextField(
+  onChanged: (text) => setState(() {
+    results = text.isEmpty ? cities : [for (final m in searchIn(text, cities)) m.value];
+  }),
+)
+```
+
+### Find the best answer
+
+`findBest` returns the closest item, or `null` when nothing is close enough or when two items match equally well. Use `Candidate` to give an item alternative names.
+
+```dart
+final best = findBest('امريكا', [
+  Candidate('الهند'),
+  Candidate('الولايات المتحدة', ['أمريكا']),
+]);
+
+best?.value; // 'الولايات المتحدة'
+```
+
+### Match people's names
+
+Two different names can be one letter apart, so turn on `names: true` for lists of employees, patients, customers or students.
 
 ```dart
 isMatch('عبدالرحمن', 'عبد الرحمن', names: true); // true
-isMatch('محمد', 'محمود', names: true);           // false
-isMatch('منير', 'منيرة', names: true);           // false
-
-isSameName('Mohammed', 'محمد');   // true
-isSameName('Mo7amed', 'محمد');    // true
-isSameName('Hassan', 'حسين');     // false
+isMatch('محمد', 'محمود', names: true); // false
+isMatch('Mo7amed', 'محمد', names: true); // true
+isMatch('Hassan', 'حسين', names: true); // false
 ```
 
-<div dir="rtl">
+Some Latin spellings are ambiguous. `Nasser`, for example, can stand for more than one Arabic name, and the package accepts each of them.
 
-### التظليل
-
-</div>
+### Highlight the match
 
 ```dart
-highlight('خُلِقْتَ طَلِيقًا كَطَيْفِ النَّسِيمِ', 'النسيم');
-// [خُلِقْتَ طَلِيقًا كَطَيْفِ ][النَّسِيمِ]   ← النص الأصلي بتشكيله، والجزء المطابق match: true
-
 highlightHTML('ذهبت إلى الرياض', 'الرياض'); // 'ذهبت إلى <mark>الرياض</mark>'
 ```
 
-<div dir="rtl">
+In Flutter, `highlight` returns the text in parts, ready for a `Text.rich`:
 
-## الدوال
+```dart
+Text.rich(TextSpan(children: [
+  for (final part in highlight(text, query))
+    TextSpan(
+      text: part.text,
+      style: part.match ? const TextStyle(fontWeight: FontWeight.bold) : null,
+    ),
+]))
+```
 
-| الدالة | وش تسوي |
+### Clean up text
+
+```dart
+normalize('أحْمَد'); // 'احمد'
+fixKeyboard('hgvdhq'); // 'الرياض'
+toArabicDigits('2026'); // '٢٠٢٦'
+normalizeDigits('٢٠٢٦'); // '2026'
+```
+
+To search a large database, store the result of `normalize` in its own column, query that column, and use this package to rank the results.
+
+## Functions
+
+| Function | What it does |
 |---|---|
-| `normalize` | تطبيع النص: الهمزات، التاء المربوطة، الألف المقصورة، التشكيل، التطويل، الأرقام، الرموز |
-| `isMatch` | هل النصين نفس الشي مع التسامح في الإملاء |
-| `findBest` / `findBestIn` | أقرب عنصر من قائمة (أو null) |
-| `search` / `searchIn` | تصفية قائمة وترتيبها من الأقرب للأبعد |
-| `similarity` | نسبة التشابه من 0 إلى 1 |
-| `distance` | عدد التعديلات بين نصين |
-| `fixKeyboard` | تصليح النص اللي انكتب والكيبورد على اللغة الغلط |
-| `isSameName` / `translitDistance` | الاسم بالإنجليزي مقابل الاسم بالعربي |
-| `highlight` / `highlightHTML` | تظليل الكلمة داخل النص |
-| `toArabicDigits` / `normalizeDigits` | تحويل الأرقام بين ١٢٣ و 123 |
+| `isMatch` | Checks whether two strings are the same, allowing for spelling mistakes |
+| `findBest`, `findBestIn` | Returns the closest item in a list, or `null` |
+| `search`, `searchIn` | Filters a list and sorts it by closeness |
+| `normalize` | Unifies the different ways of writing the same text |
+| `similarity` | Returns a value from 0 to 1 |
+| `distance` | Counts the edits between two strings |
+| `isSameName`, `translitDistance` | Compares a Latin spelling with an Arabic name |
+| `highlight`, `highlightHTML` | Marks the match inside a text |
+| `fixKeyboard` | Fixes text typed with the wrong keyboard layout |
+| `normalizeDigits`, `toArabicDigits` | Converts between Arabic and Western digits |
+| `removeDiacritics`, `removeTatweel`, `isArabic`, `areConfusable` | Small helpers |
 
-## الترخيص
+`findBest` and `search` take `Candidate` objects. `findBestIn` and `searchIn` take plain strings.
+
+## Other languages
+
+The same library is available for [JavaScript](https://www.npmjs.com/package/arabic-match), [Python](https://pypi.org/project/arabic-match/), [PHP](https://packagist.org/packages/adawat-ar/arabic-match) and [C#](https://www.nuget.org/packages/ArabicMatch). All versions are tested against the same set of more than 2,500 cases.
+
+Found a wrong match? Please [open an issue](https://github.com/adawat-ar/arabic-match/issues) with the two strings.
+
+## License
 
 MIT
-
-</div>
