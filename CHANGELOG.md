@@ -1,5 +1,8 @@
 # سجل التغييرات
 
+## C# 0.6.0
+- **نسخة C#** (مجلد `csharp/`، باسم `ArabicMatch` على NuGet) بنفس دوال ونتائج 0.6.0، وتشتغل على .NET 8 و .NET Framework.
+
 ## Python 0.6.0 و PHP 0.6.0
 - **نسخة Python** (مجلد `python/`، باسم `arabic-match` على PyPI) و**نسخة PHP** (مجلد `php/`، باسم `adawat-ar/arabic-match` على Packagist) بنفس دوال ونتائج 0.6.0، والاختبارات التلقائية تقارنها بنسخة جافاسكربت مع كل تعديل.
 

@@ -7,3 +7,5 @@ python/dist/
 .mypy_cache/
 .ruff_cache/
 /vendor/
+bin/
+obj/

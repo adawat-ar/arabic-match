@@ -11,7 +11,7 @@
 - بدون أي مكتبات خارجية، وحجمها صغير
 - تشتغل في المتصفح وفي Node.js
 - فيها أنواع TypeScript
-- ولها نسخ بنفس النتائج: [**Dart و Flutter**](dart/) و[**Python**](python/) و[**PHP**](php/)
+- ولها نسخ بنفس النتائج: [**Dart و Flutter**](dart/) و[**Python**](python/) و[**PHP**](php/) و[**C#**](csharp/)
 
 **[جرّبها مباشرة في المتصفح](https://adawat-ar.github.io/arabic-match/)**
 
@@ -41,6 +41,12 @@ pip install arabic-match
 
 ```bash
 composer require adawat-ar/arabic-match
+```
+
+ولـ C# و .NET:
+
+```bash
+dotnet add package ArabicMatch
 ```
 
 ## الاستخدام

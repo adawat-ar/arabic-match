@@ -1,5 +1,6 @@
 # الملفات اللي ما تحتاجها نسخة PHP لما تنزل من Composer
 /.github export-ignore
+/csharp export-ignore
 /dart export-ignore
 /demo export-ignore
 /dist export-ignore

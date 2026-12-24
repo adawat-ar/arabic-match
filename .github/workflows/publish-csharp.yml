@@ -1,0 +1,28 @@
+name: النشر على NuGet
+
+# ينشر لحاله لما يتغيّر رقم الإصدار (Version) في csharp/src/ArabicMatch.csproj على main
+on:
+  push:
+    branches: [main]
+    paths: ['csharp/**', '.github/workflows/publish-csharp.yml']
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # النشر الموثوق (Trusted Publishing) بدون مفاتيح
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet run -c Release --project csharp/tests -- dart/test/vectors.json
+      - run: dotnet pack -c Release csharp/src -o out
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: adawat-ar   # اسم المستخدم في nuget.org
+      - run: dotnet nuget push "out/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate

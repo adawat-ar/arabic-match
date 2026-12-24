@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsAotCompatible Condition="'$(TargetFramework)' == 'net8.0'">true</IsAotCompatible>
+    <RootNamespace>ArabicMatch</RootNamespace>
+
+    <PackageId>ArabicMatch</PackageId>
+    <Version>0.6.0</Version>
+    <Authors>Saad Alshamrani</Authors>
+    <Description>Arabic text normalization and fuzzy matching: spelling variants, typos, wrong keyboard layout, and Arabic/English names (Mohammed = محمد). مكتبة لتطبيع النص العربي ومطابقته بتسامح مع الأخطاء الإملائية.</Description>
+    <PackageTags>arabic;fuzzy;search;normalization;name-matching;transliteration;levenshtein;عربي</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://adawat-ar.github.io/arabic-match/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/adawat-ar/arabic-match</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>
