@@ -67,3 +67,16 @@ jobs:
       - name: نسخة PHP لازم تطلع نفس نتائج جافاسكربت
         run: php php/tests/parity.php
       - run: composer validate --strict
+
+  csharp:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        lib: ['net8.0', 'netstandard2.0']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: نسخة C# لازم تطلع نفس نتائج جافاسكربت
+        run: dotnet run -c Release --project csharp/tests -p:LibTfm=${{ matrix.lib }} -- dart/test/vectors.json

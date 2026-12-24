@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- LibTfm=netstandard2.0 يختبر النسخة اللي ياخذها .NET Framework -->
+    <ProjectReference Include="../src/ArabicMatch.csproj" SetTargetFramework="TargetFramework=$(LibTfm)" Condition="'$(LibTfm)' != ''" />
+    <ProjectReference Include="../src/ArabicMatch.csproj" Condition="'$(LibTfm)' == ''" />
+  </ItemGroup>
+
+</Project>
