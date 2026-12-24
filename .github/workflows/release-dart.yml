@@ -1,0 +1,29 @@
+name: إصدار Dart
+
+# pub.dev يقبل النشر من وسم Git بس. لما يتغيّر رقم الإصدار في dart/pubspec.yaml على main
+# ينسوى الوسم لحاله، ويشتغل منه publish-dart.yml
+on:
+  push:
+    branches: [main]
+    paths: ['dart/pubspec.yaml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          V="dart-v$(sed -n 's/^version: //p' dart/pubspec.yaml)"
+          if git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then
+            echo "الإصدار $V موجود من قبل"
+          else
+            git tag "$V" && git push origin "$V"
+            gh workflow run publish-dart.yml --ref "$V"
+          fi

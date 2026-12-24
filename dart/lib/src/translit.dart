@@ -42,7 +42,20 @@ const _cons = {
   '8': 'ق',
   '9': 'ص',
 };
-const _longV = ['aa', 'ee', 'ii', 'oo', 'ou', 'uu', 'ei', 'ai', 'ay', 'ie', 'ey', 'oe'];
+const _longV = [
+  'aa',
+  'ee',
+  'ii',
+  'oo',
+  'ou',
+  'uu',
+  'ei',
+  'ai',
+  'ay',
+  'ie',
+  'ey',
+  'oe'
+];
 const _shortV = ['a', 'e', 'i', 'o', 'u'];
 const _units = ['kh', 'gh', 'sh', 'ch', 'th', 'dh', 'dj', 'ph', ..._longV];
 const _vowelOf = {
@@ -93,7 +106,9 @@ List<_L> _latinUnits(String s0, [bool split = false]) {
     }
     i += u.length;
     if (u == '’') u = "'";
-    if (out.isNotEmpty && out.last.u == u && _cons.containsKey(u)) continue; // mm ← m
+    if (out.isNotEmpty && out.last.u == u && _cons.containsKey(u)) {
+      continue; // mm ← m
+    }
     out.add(_L(
         u,
         u == "'"
@@ -110,7 +125,9 @@ List<_L> _latinUnits(String s0, [bool split = false]) {
 }
 
 _A _unitOf(String ch, bool first, [bool last = false]) {
-  if ('عءأإآئؤ'.contains(ch) || (ch == 'ا' && first)) return _A(ch, 'glottal', first: first);
+  if ('عءأإآئؤ'.contains(ch) || (ch == 'ا' && first)) {
+    return _A(ch, 'glottal', first: first);
+  }
   if (ch == 'ا') return const _A('ا', 'long', v: 'a');
   if (ch == 'و') return const _A('و', 'long', v: 'u');
   if (ch == 'ي') return const _A('ي', 'long', v: 'i');
@@ -123,7 +140,12 @@ _A _unitOf(String ch, bool first, [bool last = false]) {
 final _art = RegExp(r'^(عبد|ابو|أبو|ابي|أبي|ام|أم)?(ال)(.{2,})$');
 
 List<_A> _arabicUnits(String s) {
-  final words = s.replaceAll(_diac, '').replaceAll(RegExp(r'[^ء-ي\s]'), ' ').trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  final words = s
+      .replaceAll(_diac, '')
+      .replaceAll(RegExp(r'[^ء-ي\s]'), ' ')
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty);
   final out = <_A>[];
   for (final w in words) {
     final m = _art.firstMatch(w);
@@ -144,7 +166,12 @@ List<_A> _arabicUnits(String s) {
   // الحرف المكرر يصير واحد (الله، محمّد بعد حذف الشدة)
   return [
     for (var i = 0; i < out.length; i++)
-      if (!(i > 0 && out[i - 1].ar == out[i].ar && out[i].kind != 'long' && out[i].kind != 'artLam' && out[i - 1].kind != 'artLam')) out[i]
+      if (!(i > 0 &&
+          out[i - 1].ar == out[i].ar &&
+          out[i].kind != 'long' &&
+          out[i].kind != 'artLam' &&
+          out[i - 1].kind != 'artLam'))
+        out[i]
   ];
 }
 
@@ -175,7 +202,8 @@ double _sub(_L l, _A a) {
   return 1;
 }
 
-double _min3(double a, double b, double c) => a < b ? (a < c ? a : c) : (b < c ? b : c);
+double _min3(double a, double b, double c) =>
+    a < b ? (a < c ? a : c) : (b < c ? b : c);
 
 double _align(List<_L> l, List<_A> a) {
   if (l.isEmpty || a.isEmpty) return double.infinity;
@@ -187,7 +215,8 @@ double _align(List<_L> l, List<_A> a) {
     final cur = List<double>.filled(a.length + 1, 0);
     cur[0] = prev[0] + _delL(l[i - 1]);
     for (var j = 1; j <= a.length; j++) {
-      cur[j] = _min3(prev[j] + _delL(l[i - 1]), cur[j - 1] + _delA(a[j - 1]), prev[j - 1] + _sub(l[i - 1], a[j - 1]));
+      cur[j] = _min3(prev[j] + _delL(l[i - 1]), cur[j - 1] + _delA(a[j - 1]),
+          prev[j - 1] + _sub(l[i - 1], a[j - 1]));
     }
     prev = cur;
   }
@@ -197,9 +226,11 @@ double _align(List<_L> l, List<_A> a) {
 /// كم يبعد اسم مكتوب بحروف لاتينية عن اسم مكتوب بالعربي (0 = نفس الاسم)
 double translitDistance(String latin, String arabic) {
   final a = _arabicUnits(arabic);
-  final x = _align(_latinUnits(latin), a), y = _align(_latinUnits(latin, true), a);
+  final x = _align(_latinUnits(latin), a),
+      y = _align(_latinUnits(latin, true), a);
   return x < y ? x : y;
 }
 
 /// هل الاسم اللاتيني هو نفس الاسم العربي؟ isSameName('Mohammed', 'محمد') == true
-bool isSameName(String latin, String arabic, {double threshold = 0.6}) => translitDistance(latin, arabic) <= threshold;
+bool isSameName(String latin, String arabic, {double threshold = 0.6}) =>
+    translitDistance(latin, arabic) <= threshold;

@@ -1,9 +1,10 @@
 name: النشر على pub.dev
 
-# ينشر نسخة Dart لما ينسوى إصدار (Release) على GitHub برقم مثل dart-v0.6.1
+# ينشر نسخة Dart من وسم مثل dart-v0.6.1. الوسم والتشغيل ينسوون لحالهم من release-dart.yml
 on:
   push:
     tags: ['dart-v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
 
 permissions:
   id-token: write   # النشر الموثوق بدون مفاتيح

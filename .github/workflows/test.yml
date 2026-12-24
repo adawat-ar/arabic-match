@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node }}
+      - run: node scripts/version.mjs   # رقم الإصدار واحد في كل اللغات
       - run: node scripts/build.js
       - run: node --test
 
