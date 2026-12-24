@@ -12,7 +12,7 @@ namespace AdawatAr\ArabicMatch;
  */
 final class ArabicMatch
 {
-    public const VERSION = '0.6.2';
+    public const VERSION = '0.7.0';
 
     /**
      * يطبّع النص العربي عشان تصير الكتابات المختلفة لنفس الكلمة متساوية.
@@ -164,34 +164,55 @@ final class ArabicMatch
     /**
      * مسافة ليفنشتاين: عدد التعديلات (إضافة/حذف/تبديل حرف) بين نصين.
      *
-     * @param bool $confusable الحرف الشبيه ونسيان الهمزة "ء" = نص خطأ
-     * @param bool $names      نفسها، بس أي حرف زايد أو ناقص أو مختلف (غير الشبيه) = 10، يعني اسم ثاني
+     * @param bool $confusable الحرف الشبيه، ونسيان الهمزة "ء"، وتكرار الحرف (جددة) = نص خطأ، وتبديل مكان حرفين جنب بعض (الرايض) = خطأ واحد
+     * @param bool $names      أي حرف زايد أو ناقص أو مختلف (غير الشبيه والهمزة) = 10، يعني اسم ثاني
      */
     public static function distance(string $a, string $b, bool $confusable = false, bool $names = false): float
     {
-        $x = mb_str_split(self::clean($a), 1, 'UTF-8');
-        $y = mb_str_split(self::clean($b), 1, 'UTF-8');
-        $weighted = $names || $confusable;
+        return self::editDistance(self::clean($a), self::clean($b), $names, $names || $confusable, INF);
+    }
+
+    /**
+     * @internal
+     *
+     * @param float $limit إذا المسافة أكيد بتتعدّاه نوقف بدري ونرجّع INF
+     */
+    public static function editDistance(string $a, string $b, bool $names, bool $weighted, float $limit): float
+    {
+        $x = mb_str_split($a, 1, 'UTF-8');
+        $y = mb_str_split($b, 1, 'UTF-8');
         $hard = $names ? 10.0 : 1.0;
-        $light = $weighted ? 0.5 : $hard;
-        $wy = [];
+        $typing = $weighted && !$names;   // أخطاء الكتابة السريعة: حرف مكرر، أو حرفين متبادلين. الأسماء ما نتساهل فيها
+        // تكلفة زيادة أو نقص الحرف: الهمزة ناس كثير ما يكتبونها (سما = سماء)
+        $cost = static fn (array $s, int $i): float => ($weighted && $s[$i] === 'ء') || ($typing && $i > 0 && $s[$i] === $s[$i - 1]) ? 0.5 : $hard;
+        $before = $wy = [];
         $prev = [0.0];
-        foreach ($y as $j => $ch) {
-            $wy[$j] = $ch === 'ء' ? $light : $hard;   // الهمزة اللي ناس كثير ما يكتبونها: سما = سماء
+        foreach ($y as $j => $_) {
+            $wy[$j] = $cost($y, $j);
             $prev[] = $prev[$j] + $wy[$j];
         }
-        foreach ($x as $c) {
-            $wx = $c === 'ء' ? $light : $hard;
-            $left = $prev[0] + $wx;
+        $low = 0.0;
+        foreach ($x as $i => $c) {
+            $wx = $cost($x, $i);
+            $left = $rowMin = $prev[0] + $wx;
             $cur = [$left];
             foreach ($y as $j => $ch) {
                 $best = $prev[$j];
                 if ($c !== $ch) {
                     $best += $weighted && isset(Tables::CONFUSABLE[$c . $ch]) ? 0.5 : $hard;
+                    if ($typing && $i > 0 && $j > 0 && $c === $y[$j - 1] && $ch === $x[$i - 1]) {
+                        $best = min($best, $before[$j - 1] + 1);
+                    }
                 }
                 $left = min($best, $prev[$j + 1] + $wx, $left + $wy[$j]);
                 $cur[] = $left;
+                $rowMin = min($rowMin, $left);
             }
+            if ($rowMin > $limit && $low > $limit) {
+                return INF;
+            }
+            $low = $rowMin;
+            $before = $prev;
             $prev = $cur;
         }
 
@@ -261,24 +282,30 @@ final class ArabicMatch
             return null;
         }
         $generic = in_array($m->base, array_map(static fn (string $s): string => $m->norm($s), $ignoreAlone), true);
-        $best = null;
-        $tie = false;
+        $found = [];
         $index = 0;
         foreach ($candidates as $key => $item) {
             [$value, $all] = self::namesOf($item);
-            [$score, $via] = $m->score($all);
+            [$score, $rank, $via] = $m->score($all);
             if ($score < INF) {
-                if ($best === null || $score < $best->score) {
-                    $best = new MatchResult($value, $item, $index, $key, $score, $via);
-                    $tie = false;
-                } elseif ($score === $best->score) {
-                    $tie = true;
-                }
+                $found[] = [$rank, new MatchResult($value, $item, $index, $key, $score, $via)];
             }
             $index++;
         }
-        if ($best === null || (!$best->exact && ($generic || ($tie && !$allowTies)))) {
+        if (!$found) {
             return null;
+        }
+        [$bestRank, $best] = $found[0];
+        foreach ($found as [$rank, $match]) {
+            if ($rank < $bestRank) {
+                [$bestRank, $best] = [$rank, $match];
+            }
+        }
+        if (!$best->exact) {
+            $tie = array_filter($found, static fn (array $f): bool => $f[1] !== $best && $f[1]->score === $best->score);
+            if ($generic || ($tie && !$allowTies)) {
+                return null;
+            }
         }
 
         return $best;
@@ -321,13 +348,14 @@ final class ArabicMatch
         $index = 0;
         foreach ($candidates as $key => $item) {
             [$value, $all] = self::namesOf($item);
-            [$score, $via] = $m->score($all, true);
+            [$score, $rank, $via, $gap] = $m->score($all, true);
             if ($score < INF) {
-                $out[] = new MatchResult($value, $item, $index, $key, $score, $via);
+                $out[] = [$rank, $gap, $index, new MatchResult($value, $item, $index, $key, $score, $via)];
             }
             $index++;
         }
-        usort($out, static fn (MatchResult $a, MatchResult $b): int => [$a->score, $a->index] <=> [$b->score, $b->index]);
+        usort($out, static fn (array $a, array $b): int => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
+        $out = array_column($out, 3);
 
         return $limit === null ? $out : array_slice($out, 0, max($limit, 0));
     }

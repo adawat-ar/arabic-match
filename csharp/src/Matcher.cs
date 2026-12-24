@@ -9,6 +9,9 @@ internal sealed class Matcher
 {
     private const double None = double.PositiveInfinity;
 
+    // ترتيب النتائج: اللي يغطي جزء صغير من الإجابة ينزل تحت اللي يطابقها كاملة مع خطأ إملائي
+    private const double PartPenalty = 4.5;
+
     // حروف قبل "ال": بالرياض، والرياض، للمدرسة
     private static readonly Regex Prefix = new(@"(^|\s)(?:[وفبك]ال|لل)(?=\S{3,})", RegexOptions.CultureInvariant);
     private static readonly Regex Conjunction = new(@"(^|\s)[وبلف](?=\S{3,})", RegexOptions.CultureInvariant);
@@ -19,6 +22,7 @@ internal sealed class Matcher
     private readonly bool _latin;
     private readonly bool _arabic;
     private readonly List<Variant> _variants = new();
+    private readonly int _length;
 
     public Matcher(string? query, MatchOptions options)
     {
@@ -27,6 +31,7 @@ internal sealed class Matcher
         Base = Norm(_query);
         _variants.Add(new Variant(Base, 0, MatchVia.Text));
         Add(Norm(_query, false), 0, MatchVia.Text);   // نقارن كمان مع "ال" (المانيا = ألمانيا)
+        _length = _variants[_variants.Count - 1].Text.Length;
         if (options.Prefixes ?? !options.Names)
         {
             Add(Prefix.Replace(Base, "$1"), 1, MatchVia.Prefix);
@@ -48,7 +53,8 @@ internal sealed class Matcher
     public string Norm(string text, bool article = true) =>
         Arabic.NormalizeCore(text, _options.Normalize, article && (_options.Normalize.Article ?? true));
 
-    public (double Score, MatchVia Via) Score(List<string> names, bool startsWith)
+    /// <summary>الدرجة، والرقم اللي نرتّب عليه، وكيف تطابق، وفرق الطول.</summary>
+    public (double Score, double Rank, MatchVia Via, int Gap) Score(List<string> names, bool searching)
     {
         var keys = new List<string>(names.Count * 2);
         for (var pass = 0; pass < 2; pass++)
@@ -59,25 +65,28 @@ internal sealed class Matcher
                 if (!keys.Contains(key)) keys.Add(key);
             }
         }
-        var best = None;
+        double best = None, bestRank = None;
         var via = MatchVia.Text;
         foreach (var key in keys)
         {
             foreach (var v in _variants)
             {
-                var d = ScorePair(v, key);
+                var (d, part) = ScorePair(v, key, searching);
                 // بداية الكلمة تكفي في البحث
-                if (startsWith && d == None && v.Text.Length > 0 && key.StartsWith(v.Text, StringComparison.Ordinal)) d = 2;
+                if (searching && d == None && v.Text.Length > 0 && key.StartsWith(v.Text, StringComparison.Ordinal)) d = 2;
                 d += v.Penalty;
-                if (d < best) (best, via) = (d, v.Via);
+                var rank = d + (part ? PartPenalty : 0);
+                if (rank < bestRank) (best, bestRank, via) = (d, rank, v.Via);
             }
         }
         if (_options.Names)
         {
             var d = Transliterated(names);
-            if (d < best) (best, via) = (d, MatchVia.Transliteration);
+            if (d < bestRank) (best, bestRank, via) = (d, d, MatchVia.Transliteration);
         }
-        return (best, via);
+        var gap = int.MaxValue;   // عند التساوي: الأقرب في الطول
+        foreach (var key in keys) gap = Math.Min(gap, Math.Abs(key.Length - _length));
+        return (best, bestRank, via, gap);
     }
 
     private void Add(string text, int penalty, MatchVia via)
@@ -91,33 +100,38 @@ internal sealed class Matcher
     }
 
     /*
-     * درجة المطابقة (الأقل أفضل):
+     * درجة المطابقة (الأقل أفضل)، وهل العنصر يغطي جزء صغير من الإجابة:
      * 0 تطابق كامل، 1 الاسم موجود داخل الإجابة، 2 الإجابة جزء من الاسم،
      * 3+ تطابق مع أخطاء إملائية (الحرف الشبيه = نص خطأ)، None ما فيه تطابق
      */
-    private double ScorePair(Variant v, string m)
+    private (double Score, bool Part) ScorePair(Variant v, string m, bool searching)
     {
         var n = v.Text;
-        if (n == m) return 0;
+        if (n == m) return (0, false);
         var mc = Compact(m);
-        if (v.Compact == mc) return 0;
+        if (v.Compact == mc) return (0, false);
+        var part = mc.Length < v.Compact.Length * 0.6;   // "الأمير سلطان" من "مطار الأمير سلطان بن عبدالعزيز"
         // وضع الأسماء: الاسم لازم يكون كلمة كاملة، مو جزء من كلمة
-        if (_options.Names ? m.Length >= 3 && ContainsWord(n, m) : m.Length >= 4 && Contains(n, m)) return 1;
-        if (m.Length >= 3 && Array.IndexOf(v.Tokens, m) >= 0) return 1;
-        if (n.Length >= 4 && ContainsWord(m, n)) return 2;
+        if (_options.Names ? m.Length >= 3 && ContainsWord(n, m) : m.Length >= 4 && Contains(n, m)) return (1, part);
+        if (m.Length >= 3 && Array.IndexOf(v.Tokens, m) >= 0) return (1, part);
+        if (n.Length >= 4 && ContainsWord(m, n)) return (2, false);
         var best = None;
-        if (v.Compact.Length >= 3 && mc.Length >= 3) best = Near(v.Compact, mc);
+        var bestPart = false;
+        if (v.Compact.Length >= 3 && mc.Length >= 3) best = Near(v.Compact, mc, searching);
         if (m.Length >= 3)
         {
             foreach (var t in v.Tokens)
             {
-                if (t != n) best = Math.Min(best, Near(t, m));
+                if (t == n) continue;
+                var d = Near(t, m, false);
+                if (d < best) (best, bestPart) = (d, part);
             }
         }
-        return best;
+        return (best, bestPart);
     }
 
-    private double Near(string a, string b)
+    // loose: في البحث نمشي على الكلمة الأطول، عشان "قال" تلقى "قيال"
+    private double Near(string a, string b, bool loose)
     {
         int la = CoreLength(a), lb = CoreLength(b), shortest = Math.Min(la, lb);
         double limit;
@@ -127,10 +141,12 @@ internal sealed class Matcher
         }
         else
         {
-            limit = Math.Min(_options.Tolerance(la), _options.Tolerance(lb));
+            double ta = _options.Tolerance(la), tb = _options.Tolerance(lb);
+            limit = loose ? Math.Max(ta, tb) : Math.Min(ta, tb);
             if (limit == 0 && shortest >= 3) limit = 0.5;   // الكلمات القصيرة تقبل حرف شبيه واحد بس
         }
-        var d = Arabic.Distance(a, b, confusable: true, names: _options.Names);
+        if (Math.Abs(a.Length - b.Length) * 0.5 > limit) return None;   // فرق الطول لحاله يتعدّى المسموح
+        var d = Arabic.EditDistance(a, b, _options.Names, true, limit);
         return d <= limit ? 3 + d : None;
     }
 

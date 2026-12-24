@@ -108,29 +108,46 @@ public static class Arabic
     /// <summary>مسافة ليفنشتاين: عدد التعديلات (إضافة/حذف/تبديل حرف) بين نصين.</summary>
     /// <param name="a">النص الأول.</param>
     /// <param name="b">النص الثاني.</param>
-    /// <param name="confusable">الحرف الشبيه ونسيان الهمزة "ء" = نص خطأ.</param>
-    /// <param name="names">نفسها، بس أي حرف زايد أو ناقص أو مختلف (غير الشبيه) = 10، يعني اسم ثاني.</param>
-    public static double Distance(string? a, string? b, bool confusable = false, bool names = false)
-    {
-        var x = Letters.CodePoints(a ?? "");
-        var y = Letters.CodePoints(b ?? "");
-        var weighted = names || confusable;
-        double hard = names ? 10 : 1;
-        double Weight(int c) => weighted && c == 'ء' ? 0.5 : hard;   // الهمزة اللي ناس كثير ما يكتبونها: سما = سماء
+    /// <param name="confusable">الحرف الشبيه، ونسيان الهمزة "ء"، وتكرار الحرف (جددة) = نص خطأ، وتبديل مكان حرفين جنب بعض (الرايض) = خطأ واحد.</param>
+    /// <param name="names">أي حرف زايد أو ناقص أو مختلف (غير الشبيه والهمزة) = 10، يعني اسم ثاني.</param>
+    public static double Distance(string? a, string? b, bool confusable = false, bool names = false) =>
+        EditDistance(a ?? "", b ?? "", names, names || confusable, double.PositiveInfinity);
 
+    /// <param name="a">النص الأول.</param>
+    /// <param name="b">النص الثاني.</param>
+    /// <param name="names">وضع الأسماء.</param>
+    /// <param name="weighted">نحسب الحرف الشبيه والهمزة نص خطأ.</param>
+    /// <param name="limit">إذا المسافة أكيد بتتعدّاه نوقف بدري ونرجّع ما لا نهاية.</param>
+    internal static double EditDistance(string a, string b, bool names, bool weighted, double limit)
+    {
+        var x = Letters.CodePoints(a);
+        var y = Letters.CodePoints(b);
+        double hard = names ? 10 : 1;
+        var typing = weighted && !names;   // أخطاء الكتابة السريعة: حرف مكرر، أو حرفين متبادلين. الأسماء ما نتساهل فيها
+        // تكلفة زيادة أو نقص الحرف: الهمزة ناس كثير ما يكتبونها (سما = سماء)
+        double Cost(int[] s, int i) => (weighted && s[i] == 'ء') || (typing && i > 0 && s[i] == s[i - 1]) ? 0.5 : hard;
+
+        var before = new double[y.Length + 1];
         var prev = new double[y.Length + 1];
         var cur = new double[y.Length + 1];
-        for (var j = 0; j < y.Length; j++) prev[j + 1] = prev[j] + Weight(y[j]);
-        foreach (var c in x)
+        for (var j = 0; j < y.Length; j++) prev[j + 1] = prev[j] + Cost(y, j);
+        double low = 0;
+        for (var i = 0; i < x.Length; i++)
         {
-            var w = Weight(c);
+            var w = Cost(x, i);
             cur[0] = prev[0] + w;
+            var min = cur[0];
             for (var j = 0; j < y.Length; j++)
             {
-                var swap = c == y[j] ? 0 : weighted && Letters.AreConfusable(c, y[j]) ? 0.5 : hard;
-                cur[j + 1] = Math.Min(Math.Min(prev[j + 1] + w, cur[j] + Weight(y[j])), prev[j] + swap);
+                var d = prev[j] + (x[i] == y[j] ? 0 : weighted && Letters.AreConfusable(x[i], y[j]) ? 0.5 : hard);
+                d = Math.Min(d, Math.Min(prev[j + 1] + w, cur[j] + Cost(y, j)));
+                if (typing && i > 0 && j > 0 && x[i] != y[j] && x[i] == y[j - 1] && y[j] == x[i - 1]) d = Math.Min(d, before[j - 1] + 1);
+                cur[j + 1] = d;
+                if (d < min) min = d;
             }
-            (prev, cur) = (cur, prev);
+            if (min > limit && low > limit) return double.PositiveInfinity;
+            low = min;
+            (before, prev, cur) = (prev, cur, before);
         }
         return prev[y.Length];
     }
@@ -176,23 +193,24 @@ public static class Arabic
         var matcher = new Matcher(query, options);
         if (matcher.Base.Length < 2 || (matcher.Base.Length == 2 && Letters.Size(matcher.Base, 0) == 2)) return null;
         var generic = options.IgnoreAlone.Any(w => matcher.Norm(w) == matcher.Base);
-        Match<T>? best = null;
-        var tie = false;
+        var found = new List<(double Rank, Match<T> Match)>();
         var index = -1;
         foreach (var item in candidates)
         {
             index++;
             var text = value(item) ?? "";
-            var (score, via) = matcher.Score(Names(item, text, aliases), false);
-            if (double.IsPositiveInfinity(score)) continue;
-            if (best is null || score < best.Score)
-            {
-                best = new Match<T>(text, item, index, score, via);
-                tie = false;
-            }
-            else if (score == best.Score) tie = true;
+            var r = matcher.Score(Names(item, text, aliases), false);
+            if (!double.IsPositiveInfinity(r.Score)) found.Add((r.Rank, new Match<T>(text, item, index, r.Score, r.Via)));
         }
-        return best is null || (!best.Exact && (generic || (tie && !options.AllowTies))) ? null : best;
+        if (found.Count == 0) return null;
+        var top = found[0];
+        foreach (var f in found)
+        {
+            if (f.Rank < top.Rank) top = f;
+        }
+        var best = top.Match;
+        if (best.Exact) return best;
+        return generic || (!options.AllowTies && found.Any(f => f.Match != best && f.Match.Score == best.Score)) ? null : best;
     }
 
     /// <summary>يصفّي قائمة حسب نص البحث ويرتّبها من الأقرب للأبعد. استخدم <c>Take</c> إذا تبي عدد محدد.</summary>
@@ -211,18 +229,17 @@ public static class Arabic
         if (candidates is null) throw new ArgumentNullException(nameof(candidates));
         if (value is null) throw new ArgumentNullException(nameof(value));
         var matcher = new Matcher(query, options ?? new MatchOptions());
-        var found = new List<Match<T>>();
-        if (matcher.Base.Length == 0) return found;
+        if (matcher.Base.Length == 0) return Array.Empty<Match<T>>();
+        var found = new List<(double Rank, int Gap, Match<T> Match)>();
         var index = -1;
         foreach (var item in candidates)
         {
             index++;
             var text = value(item) ?? "";
-            var (score, via) = matcher.Score(Names(item, text, aliases), true);
-            if (!double.IsPositiveInfinity(score)) found.Add(new Match<T>(text, item, index, score, via));
+            var r = matcher.Score(Names(item, text, aliases), true);
+            if (!double.IsPositiveInfinity(r.Score)) found.Add((r.Rank, r.Gap, new Match<T>(text, item, index, r.Score, r.Via)));
         }
-        found.Sort(static (a, b) => a.Score != b.Score ? a.Score.CompareTo(b.Score) : a.Index.CompareTo(b.Index));
-        return found;
+        return found.OrderBy(f => f.Rank).ThenBy(f => f.Gap).Select(f => f.Match).ToArray();
     }
 
     /// <summary>يلقى الكلمة داخل نص (حتى لو مشكّل أو فيه أخطاء) ويرجّع النص مقسّم لأجزاء، والنص الأصلي يبقى كما هو بتشكيله.</summary>

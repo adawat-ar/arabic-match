@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 // الأسماء بين العربي واللاتيني: محمد = Mohammed = Muhammad = Mo7amed
 // نحوّل الاسمين لوحدات صوتية، ونحسب أقل تكلفة لمطابقتها حرف بحرف.
 // الحركات القصيرة ما تنكتب بالعربي، فحرف علة قصير في الاسم اللاتيني ما يُحسب خطأ.
@@ -79,32 +81,64 @@ const _vowelOf = {
 };
 const _diphthong = ['ai', 'ei', 'ay', 'ey', 'ie', 'oe'];
 
+const _digraph = ['kh', 'gh', 'sh', 'th', 'dh'];
+const _sun = 'تثدذرزسشصضطظلن';
+
 class _L {
   final String u, kind;
   final bool fromLong;
-  const _L(this.u, this.kind, [this.fromLong = false]);
+
+  /// تكلفة حذف الحرف (ما يقابله شي بالعربي)
+  final double drop;
+
+  /// "ou" في آخر الكلمة ما تقابل "ع": Masoud ≠ مسعد
+  final bool strongU;
+
+  /// "e" بعد "a" كسرة مو ياء: Salem ≠ سليم
+  final bool weakE;
+  const _L(this.u, this.kind,
+      {this.fromLong = false,
+      this.drop = 0,
+      this.strongU = false,
+      this.weakE = false});
 }
 
 class _A {
   final String ar, kind;
   final String? v;
-  final bool first, soft;
-  const _A(this.ar, this.kind, {this.v, this.first = false, this.soft = false});
+  final bool first, soft, covered;
+  const _A(this.ar, this.kind,
+      {this.v, this.first = false, this.soft = false, this.covered = false});
 }
 
-List<_L> _latinUnits(String s0, [bool split = false]) {
-  final s = s0.toLowerCase().replaceAll(RegExp("[^a-z0-9'’]"), '');
+// split: نقرأ "ai" حرفين (Ismail) ، apart: نقرأ "sh" حرفين (Ishaq = إسحاق)
+List<_L> _latinUnits(String s, bool split, bool apart) {
+  final out = <_L>[];
+  for (final word in s.toLowerCase().split(RegExp("[^a-z0-9'’]+"))) {
+    // Sayyid ← Sayid
+    for (final x
+        in _latinWord(word.replaceAll(RegExp('yy+'), 'y'), split, apart)) {
+      // Abdur Rahman ← Abdurahman
+      if (out.isEmpty || out.last.u != x.u || !_cons.containsKey(x.u)) {
+        out.add(x);
+      }
+    }
+  }
+  return out;
+}
+
+List<_L> _latinWord(String s, bool split, bool apart) {
   final out = <_L>[];
   for (var i = 0; i < s.length;) {
     final two = s.substring(i, i + 2 > s.length ? s.length : i + 2);
-    var u = _units.contains(two) ? two : s[i];
+    var u =
+        _units.contains(two) && !(apart && _digraph.contains(two)) ? two : s[i];
+    i += u.length;
     if (split && _diphthong.contains(u)) {
-      out.add(_L(u[0], 'short', true));
-      out.add(_L(u[1] == 'y' ? 'i' : u[1], 'short', true));
-      i += 2;
+      out.add(_L(u[0], 'short', fromLong: true));
+      out.add(_L(u[1] == 'y' ? 'i' : u[1], 'short', fromLong: true));
       continue;
     }
-    i += u.length;
     if (u == '’') u = "'";
     if (out.isNotEmpty && out.last.u == u && _cons.containsKey(u)) {
       continue; // mm ← m
@@ -121,12 +155,70 @@ List<_L> _latinUnits(String s0, [bool split = false]) {
                         ? 'short'
                         : 'other'));
   }
+  return _markWritten(out);
+}
+
+// حرف العلة القصير عادةً ما ينكتب بالعربي، فإذا ما لقى مقابل ما نحسبه خطأ. نستثني الأماكن اللي لازم ينكتب فيها:
+// - أول الكلمة: Ahmed ≠ الحميد ، وآخرها: Maliki ≠ الملك
+// - "u" في آخر مقطع: Mahmud ≠ محمد. إلا إذا قبلها "u": Yusuf = يوسف
+// - "a" بعد "iy" أو "i" في أول الكلمة: Ziyad ≠ زيد
+// - "i" قبل "a" في آخرها: Nadia ≠ ندى
+List<_L> _markWritten(List<_L> units) {
+  final end = units.length - 1;
+  final vowels = [
+    for (var i = 0; i <= end; i++)
+      if (units[i].kind == 'short' || units[i].kind == 'long') i
+  ];
+  final earlier = vowels.length > 1 ? units[vowels[vowels.length - 2]].u : '';
+  final out = <_L>[];
+  for (var i = 0; i <= end; i++) {
+    final x = units[i], u = x.u;
+    final before = i > 0 ? units[i - 1].u : '';
+    final isU = _vowelOf[u] == 'u';
+    // حرف العلة الأخير في الكلمة وبعده حرف واحد
+    final closing = vowels.isNotEmpty && i == vowels.last && i == end - 1;
+    var drop = 1.0;
+    if (x.fromLong) {
+      drop = 0.5; // حرف من "ai" ما يقابله شي: Hussein ≠ حسن
+    } else if (x.kind == 'short') {
+      final written = i == 0 ||
+          // Taha = طه
+          (i == end && u != 'e' && !(before == 'h' && u == 'a')) ||
+          (isU && closing && earlier != '' && _vowelOf[earlier] != 'u') ||
+          // Zyad ، Ziyad
+          (u == 'a' &&
+              i > 1 &&
+              i < end &&
+              before == 'y' &&
+              (vowels[0] == i || vowels[0] == i - 2)) ||
+          // Ziad
+          (u == 'a' &&
+              i > 1 &&
+              i < end &&
+              before == 'i' &&
+              vowels[0] == i - 1) ||
+          (u == 'i' && i == end - 1 && units[end].u == 'a');
+      drop = written ? 0.7 : 0;
+    } else if (x.kind == 'glottal') {
+      drop = 0;
+    } else if (u == 'h' && i == end) {
+      drop = 0.5; // Fatimah
+    } else if (u == 'w' && i < end && _vowelOf[units[i + 1].u] == 'u') {
+      drop = 0.3; // Dawood = داود
+    }
+    out.add(_L(u, x.kind,
+        fromLong: x.fromLong,
+        drop: drop,
+        strongU: isU && closing && i > 1,
+        weakE: u == 'e' && closing && earlier == 'a'));
+  }
   return out;
 }
 
-_A _unitOf(String ch, bool first, [bool last = false]) {
-  if ('عءأإآئؤ'.contains(ch) || (ch == 'ا' && first)) {
-    return _A(ch, 'glottal', first: first);
+_A _unitOf(String ch, bool first,
+    {bool last = false, bool afterAl = false, bool covered = false}) {
+  if ('عءأإآئؤ'.contains(ch) || (ch == 'ا' && first && !afterAl)) {
+    return _A(ch, 'glottal', first: first, covered: covered);
   }
   if (ch == 'ا') return const _A('ا', 'long', v: 'a');
   if (ch == 'و') return const _A('و', 'long', v: 'u');
@@ -159,8 +251,16 @@ List<_A> _arabicUnits(String s) {
       start = (m[1] ?? '').length + 2;
     }
     final arr = w.split('').sublist(start);
+    // حرف علة لاتيني واحد يغطي الحرفين: Adel = عادل ، Isa = عيسى. بس Ali ≠ عالي
+    final covered = arr.length > 1 &&
+        'عءأإآ'.contains(arr[0]) &&
+        'اوي'.contains(arr[1]) &&
+        !(arr[1] == 'ا' && arr.last == 'ي');
     for (var i = 0; i < arr.length; i++) {
-      out.add(_unitOf(arr[i], start == 0 && i == 0, i == arr.length - 1));
+      out.add(_unitOf(arr[i], i == 0,
+          last: i == arr.length - 1,
+          afterAl: start > 0,
+          covered: covered && i == 0));
     }
   }
   // الحرف المكرر يصير واحد (الله، محمّد بعد حذف الشدة)
@@ -175,15 +275,11 @@ List<_A> _arabicUnits(String s) {
   ];
 }
 
-double _delL(_L l) {
-  if (l.fromLong) return 0.5;
-  if (l.kind == 'short' || l.kind == 'glottal') return 0;
-  if (l.u == 'h') return 0.5;
-  return 1;
-}
-
-double _delA(_A a) {
-  if (a.kind == 'artAlif' || a.kind == 'artLam') return 0;
+double _delA(_A a, _A? next) {
+  if (a.kind == 'artAlif') return 0;
+  // لام "ال" تختفي قبل الحروف الشمسية بس: Abdurrahman ، Ash-Shehri. أما Ahmed ≠ الحميد
+  if (a.kind == 'artLam') return next != null && _sun.contains(next.ar) ? 0 : 1;
+  if (a.covered) return 0.3;
   if (a.kind == 'glottal') return a.first ? 0.7 : 0.3;
   if (a.soft) return 0.5;
   return 1;
@@ -194,7 +290,9 @@ double _sub(_L l, _A a) {
   if (l.kind == 'glottal') return a.kind == 'glottal' ? 0 : 1;
   if (l.kind == 'short' || l.kind == 'long') {
     final v = _vowelOf[l.u];
-    if (a.kind == 'glottal' || a.kind == 'artAlif') return 0;
+    if (a.kind == 'glottal') return l.strongU && a.ar != 'ؤ' ? 0.7 : 0;
+    if (a.kind == 'artAlif') return 0;
+    if (a.kind == 'long' && a.v == 'i' && l.weakE) return 0.7;
     if (a.kind == 'long') return a.v == v || (a.v == 'u' && l.u == 'o') ? 0 : 1;
     if (a.kind == 'ta') return v == 'a' || l.u == 'e' ? 0 : 1;
     return 1;
@@ -202,21 +300,25 @@ double _sub(_L l, _A a) {
   return 1;
 }
 
-double _min3(double a, double b, double c) =>
-    a < b ? (a < c ? a : c) : (b < c ? b : c);
-
 double _align(List<_L> l, List<_A> a) {
   if (l.isEmpty || a.isEmpty) return double.infinity;
+  final drop = [
+    for (var j = 0; j < a.length; j++)
+      _delA(a[j], j + 1 < a.length ? a[j + 1] : null)
+  ];
+  // "ال" كلها ممكن ما تنكتب باللاتيني: Qahtani = القحطاني
+  double skipArticle(List<double> row, int j) =>
+      a[j - 1].kind == 'artLam' ? row[j - 2] : double.infinity;
   var prev = List<double>.filled(a.length + 1, 0);
   for (var j = 1; j <= a.length; j++) {
-    prev[j] = prev[j - 1] + _delA(a[j - 1]);
+    prev[j] = min(prev[j - 1] + drop[j - 1], skipArticle(prev, j));
   }
-  for (var i = 1; i <= l.length; i++) {
+  for (final x in l) {
     final cur = List<double>.filled(a.length + 1, 0);
-    cur[0] = prev[0] + _delL(l[i - 1]);
+    cur[0] = prev[0] + x.drop;
     for (var j = 1; j <= a.length; j++) {
-      cur[j] = _min3(prev[j] + _delL(l[i - 1]), cur[j - 1] + _delA(a[j - 1]),
-          prev[j - 1] + _sub(l[i - 1], a[j - 1]));
+      cur[j] = min(min(prev[j] + x.drop, cur[j - 1] + drop[j - 1]),
+          min(prev[j - 1] + _sub(x, a[j - 1]), skipArticle(cur, j)));
     }
     prev = cur;
   }
@@ -226,9 +328,13 @@ double _align(List<_L> l, List<_A> a) {
 /// كم يبعد اسم مكتوب بحروف لاتينية عن اسم مكتوب بالعربي (0 = نفس الاسم)
 double translitDistance(String latin, String arabic) {
   final a = _arabicUnits(arabic);
-  final x = _align(_latinUnits(latin), a),
-      y = _align(_latinUnits(latin, true), a);
-  return x < y ? x : y;
+  var best = double.infinity;
+  for (final split in [false, true]) {
+    for (final apart in [false, true]) {
+      best = min(best, _align(_latinUnits(latin, split, apart), a));
+    }
+  }
+  return best;
 }
 
 /// هل الاسم اللاتيني هو نفس الاسم العربي؟ isSameName('Mohammed', 'محمد') == true

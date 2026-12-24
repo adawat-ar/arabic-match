@@ -31,13 +31,19 @@ internal static class Transliteration
     // الأطول أول: "أبو" قبل "أ"
     private static readonly string[] CompoundHeads = { "عبد", "ابو", "أبو", "ابي", "أبي", "ام", "أم", "" };
 
+    private const string Sun = "تثدذرزسشصضطظلن";
+
     private enum Kind { Consonant, Vowel, Glottal, Other, Long, TaMarbuta, ArticleAlef, ArticleLam }
 
     /// <param name="text">الحرف</param>
     /// <param name="kind">نوعه</param>
     /// <param name="drop">تكلفة حذفه إذا ما يقابله شي في الاسم الثاني</param>
-    private readonly struct Unit(string text, Kind kind, double drop)
+    /// <param name="strongU">"ou" في آخر الكلمة ما تقابل "ع": Masoud ≠ مسعد</param>
+    /// <param name="weakE">"e" بعد "a" كسرة مو ياء: Salem ≠ سليم</param>
+    private readonly struct Unit(string text, Kind kind, double drop, bool strongU = false, bool weakE = false)
     {
+        public bool StrongU { get; } = strongU;
+        public bool WeakE { get; } = weakE;
         public string Text { get; } = text;
         public Kind Kind { get; } = kind;
         public double Drop { get; } = drop;
@@ -46,24 +52,46 @@ internal static class Transliteration
     public static double Distance(string latin, string arabic)
     {
         var units = ArabicUnits(arabic);
-        return Math.Min(Align(LatinUnits(latin, false), units), Align(LatinUnits(latin, true), units));
+        var best = double.PositiveInfinity;
+        for (var reading = 0; reading < 4; reading++)
+        {
+            best = Math.Min(best, Align(LatinUnits(latin, (reading & 1) != 0, (reading & 2) != 0), units));
+        }
+        return best;
     }
 
-    private static List<Unit> LatinUnits(string text, bool split)
+    // split: نقرأ "ai" حرفين (Ismail) ، apart: نقرأ "sh" حرفين (Ishaq = إسحاق)
+    private static List<Unit> LatinUnits(string text, bool split, bool apart)
     {
-        var sb = new StringBuilder(text.Length);
-        foreach (var raw in text)
+        var units = new List<Unit>(text.Length);
+        var word = new StringBuilder(text.Length);
+        for (var i = 0; i <= text.Length; i++)
         {
-            // İ تتحول لـ i مثل باقي النسخ
+            var raw = i < text.Length ? text[i] : ' ';
             var c = raw == '\u0130' ? 'i' : raw == '\u212A' ? 'k' : raw is >= 'A' and <= 'Z' ? (char)(raw + 32) : raw == '’' ? '\'' : raw;
-            if (c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '\'') sb.Append(c);
+            if (c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '\'')
+            {
+                if (c != 'y' || word.Length == 0 || word[word.Length - 1] != 'y') word.Append(c);   // Sayyid ← Sayid
+                // İ حرفين (i ونقطة)، والنقطة تفصل مثل باقي النسخ
+                if (raw != '\u0130') continue;
+            }
+            foreach (var u in LatinWord(word.ToString(), split, apart))
+            {
+                // Abdur Rahman ← Abdurahman
+                if (units.Count == 0 || units[units.Count - 1].Text != u.Text || !Consonants.ContainsKey(u.Text)) units.Add(u);
+            }
+            word.Clear();
         }
-        var s = sb.ToString();
+        return units;
+    }
+
+    private static List<Unit> LatinWord(string s, bool split, bool apart)
+    {
         var units = new List<Unit>(s.Length);
         for (var i = 0; i < s.Length;)
         {
             var u = s.Substring(i, Math.Min(2, s.Length - i));
-            if (!Consonants.ContainsKey(u) && !Vowels.ContainsKey(u)) u = s.Substring(i, 1);
+            if ((!Consonants.ContainsKey(u) && !Vowels.ContainsKey(u)) || (apart && u is "kh" or "gh" or "sh" or "th" or "dh")) u = s.Substring(i, 1);
             i += u.Length;
             if (split && u is "ai" or "ei" or "ay" or "ey" or "ie" or "oe")   // Ismail: "ai" ممكن تكون حرفين (ا ، ي)
             {
@@ -75,13 +103,57 @@ internal static class Transliteration
             if (Consonants.ContainsKey(u))
             {
                 if (units.Count > 0 && units[units.Count - 1].Text == u) continue;   // mm ← m
-                units.Add(new Unit(u, Kind.Consonant, u == "h" ? 0.5 : 1));   // Fatimah ، Allah
+                units.Add(new Unit(u, Kind.Consonant, 1));
             }
             else if (Vowels.ContainsKey(u)) units.Add(new Unit(u, Kind.Vowel, u.Length == 1 ? 0 : 1));
             else if (u == "'") units.Add(new Unit(u, Kind.Glottal, 0));
             else units.Add(new Unit(u, Kind.Other, 1));
         }
-        return units;
+        return MarkWritten(units);
+    }
+
+    /*
+     * حرف العلة القصير عادةً ما ينكتب بالعربي، فإذا ما لقى مقابل ما نحسبه خطأ. نستثني الأماكن اللي لازم ينكتب فيها:
+     * - أول الكلمة: Ahmed ≠ الحميد ، وآخرها: Maliki ≠ الملك
+     * - "u" في آخر مقطع: Mahmud ≠ محمد. إلا إذا قبلها "u": Yusuf = يوسف
+     * - "a" بعد "iy" أو "i" في أول الكلمة: Ziyad ≠ زيد
+     * - "i" قبل "a" في آخرها: Nadia ≠ ندى
+     */
+    private static List<Unit> MarkWritten(List<Unit> units)
+    {
+        var end = units.Count - 1;
+        var vowels = new List<int>();
+        for (var i = 0; i <= end; i++)
+        {
+            if (units[i].Kind == Kind.Vowel) vowels.Add(i);
+        }
+        var earlier = vowels.Count > 1 ? units[vowels[vowels.Count - 2]].Text : "";
+        var marked = new List<Unit>(units.Count);
+        for (var i = 0; i <= end; i++)
+        {
+            var x = units[i];
+            var u = x.Text;
+            var before = i > 0 ? units[i - 1].Text : "";
+            // حرف العلة الأخير في الكلمة وبعده حرف واحد
+            var closing = vowels.Count > 0 && i == vowels[vowels.Count - 1] && i == end - 1;
+            var drop = x.Drop;
+            if (x.Kind == Kind.Vowel && drop == 0)
+            {
+                var written = i == 0
+                    || (i == end && u != "e" && !(before == "h" && u == "a"))   // Taha = طه
+                    || (IsU(u) && closing && earlier.Length > 0 && !IsU(earlier))
+                    || (u == "a" && i > 1 && i < end && before == "y" && (vowels[0] == i || vowels[0] == i - 2))   // Zyad ، Ziyad
+                    || (u == "a" && i > 1 && i < end && before == "i" && vowels[0] == i - 1)   // Ziad
+                    || (u == "i" && i == end - 1 && units[end].Text == "a");
+                if (written) drop = 0.7;
+            }
+            if (u == "h" && i == end) drop = 0.5;   // Fatimah
+            if (u == "w" && i < end && IsU(units[i + 1].Text)) drop = 0.3;   // Dawood = داود
+            marked.Add(new Unit(u, x.Kind, drop, IsU(u) && closing && i > 1, u == "e" && closing && earlier == "a"));
+        }
+        return marked;
+
+        static bool IsU(string text) => Vowels.TryGetValue(text, out var v) && v == 'u';
     }
 
     private static List<Unit> ArabicUnits(string text)
@@ -106,7 +178,14 @@ internal static class Transliteration
                 start = head.Length + 2;
                 break;
             }
-            for (var i = start; i < word.Length; i++) all.Add(ArabicUnit(word[i], i == 0, i == word.Length - 1));
+            for (var i = start; i < word.Length; i++) all.Add(ArabicUnit(word[i], i == start, i == word.Length - 1, start > 0));
+            // حرف علة لاتيني واحد يغطي الحرفين: Adel = عادل ، Isa = عيسى. بس Ali ≠ عالي
+            if (word.Length > start + 1 && word[start] is 'ع' or 'ء' or 'أ' or 'إ' or 'آ' && word[start + 1] is 'ا' or 'و' or 'ي' &&
+                !(word[start + 1] == 'ا' && word[word.Length - 1] == 'ي'))
+            {
+                var first = all.Count - (word.Length - start);
+                all[first] = new Unit(all[first].Text, all[first].Kind, 0.3);
+            }
         }
         // الحرف المكرر يصير واحد (الله ، محمّد بعد حذف الشدة)
         var units = new List<Unit>(all.Count);
@@ -116,13 +195,20 @@ internal static class Transliteration
             if (i > 0 && all[i - 1].Text == u.Text && all[i - 1].Kind != Kind.ArticleLam && u.Kind is not (Kind.Long or Kind.ArticleLam)) continue;
             units.Add(u);
         }
+        // لام "ال" تختفي قبل الحروف الشمسية بس: Abdurrahman ، Ash-Shehri. أما Ahmed ≠ الحميد
+        for (var i = 0; i < units.Count; i++)
+        {
+            if (units[i].Kind != Kind.ArticleLam) continue;
+            var sun = i + 1 < units.Count && Sun.IndexOf(units[i + 1].Text[0]) >= 0;
+            units[i] = new Unit(units[i].Text, Kind.ArticleLam, sun ? 0 : 1);
+        }
         return units;
     }
 
-    private static Unit ArabicUnit(char c, bool first, bool last)
+    private static Unit ArabicUnit(char c, bool first, bool last, bool afterAl = false)
     {
         var text = c.ToString();
-        if (c is 'ع' or 'ء' or 'أ' or 'إ' or 'آ' or 'ئ' or 'ؤ' || (c == 'ا' && first))
+        if (c is 'ع' or 'ء' or 'أ' or 'إ' or 'آ' or 'ئ' or 'ؤ' || (c == 'ا' && first && !afterAl))
         {
             return new Unit(text, Kind.Glottal, first ? 0.7 : 0.3);   // علي ≠ عالي ، بس Ismail = إسماعيل
         }
@@ -135,25 +221,27 @@ internal static class Transliteration
         };
     }
 
-    private static bool Same(Unit latin, Unit arabic)
+    private static double Substitute(Unit latin, Unit arabic)
     {
         switch (latin.Kind)
         {
             case Kind.Consonant:
-                return Consonants[latin.Text].IndexOf(arabic.Text[0]) >= 0;
+                return Consonants[latin.Text].IndexOf(arabic.Text[0]) >= 0 ? 0 : 1;
             case Kind.Glottal:
-                return arabic.Kind == Kind.Glottal;
+                return arabic.Kind == Kind.Glottal ? 0 : 1;
             case Kind.Vowel:
                 var v = Vowels[latin.Text];
                 return arabic.Kind switch
                 {
-                    Kind.Glottal or Kind.ArticleAlef => true,
-                    Kind.Long => v == (arabic.Text[0] switch { 'و' => 'u', 'ي' => 'i', _ => 'a' }),
-                    Kind.TaMarbuta => v == 'a' || latin.Text == "e",
-                    _ => false,
+                    Kind.Glottal => latin.StrongU && arabic.Text != "ؤ" ? 0.7 : 0,
+                    Kind.ArticleAlef => 0,
+                    Kind.Long when arabic.Text == "ي" && latin.WeakE => 0.7,
+                    Kind.Long => v == (arabic.Text[0] switch { 'و' => 'u', 'ي' => 'i', _ => 'a' }) ? 0 : 1,
+                    Kind.TaMarbuta => v == 'a' || latin.Text == "e" ? 0 : 1,
+                    _ => 1,
                 };
             default:
-                return false;
+                return 1;
         }
     }
 
@@ -162,7 +250,12 @@ internal static class Transliteration
         if (latin.Count == 0 || arabic.Count == 0) return double.PositiveInfinity;
         var prev = new double[arabic.Count + 1];
         var cur = new double[arabic.Count + 1];
-        for (var j = 0; j < arabic.Count; j++) prev[j + 1] = prev[j] + arabic[j].Drop;
+        for (var j = 0; j < arabic.Count; j++)
+        {
+            prev[j + 1] = prev[j] + arabic[j].Drop;
+            // "ال" كلها ممكن ما تنكتب باللاتيني: Qahtani = القحطاني
+            if (arabic[j].Kind == Kind.ArticleLam) prev[j + 1] = Math.Min(prev[j + 1], prev[j - 1]);
+        }
         foreach (var l in latin)
         {
             cur[0] = prev[0] + l.Drop;
@@ -170,7 +263,8 @@ internal static class Transliteration
             {
                 cur[j + 1] = Math.Min(
                     Math.Min(prev[j + 1] + l.Drop, cur[j] + arabic[j].Drop),
-                    prev[j] + (Same(l, arabic[j]) ? 0 : 1));
+                    prev[j] + Substitute(l, arabic[j]));
+                if (arabic[j].Kind == Kind.ArticleLam) cur[j + 1] = Math.Min(cur[j + 1], cur[j - 1]);
             }
             (prev, cur) = (cur, prev);
         }
