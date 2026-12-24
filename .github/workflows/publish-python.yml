@@ -1,0 +1,30 @@
+name: النشر على PyPI
+
+# ينشر لحاله لما يتغيّر رقم الإصدار في python/src/arabic_match/__init__.py على main
+on:
+  push:
+    branches: [main]
+    paths: ['python/**', '.github/workflows/publish-python.yml']
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # النشر الموثوق (Trusted Publishing) بدون مفاتيح
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: PYTHONPATH=src python -m unittest discover -s tests
+      - run: pip install build && python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist
+          skip-existing: true   # الإصدار المنشور من قبل ما ينعاد

@@ -1,3 +1,9 @@
 node_modules/
 *.tgz
 .DS_Store
+__pycache__/
+*.pyc
+python/dist/
+.mypy_cache/
+.ruff_cache/
+/vendor/
