@@ -1,3 +1,10 @@
+## 0.7.0
+
+- Search finds more typos: swapped letters (`الرايض`), doubled letters (`جددة`) and a missing letter in short words.
+- An item that matches the whole query with a typo now ranks above an item that covers only a small part of it.
+- Arabic and English names: fewer mix-ups (`Ahmed` no longer matches `الحميد`, `Mahmud` no longer matches `محمد`) and more correct spellings accepted (`Sayyid`, `Ishaq`, `Adel`, `Aisha`).
+- `distance` with `confusable: true` counts a swap of two neighboring letters as 1 and a doubled letter as 0.5.
+
 ## 0.6.2
 
 - English README and changelog. No code changes.

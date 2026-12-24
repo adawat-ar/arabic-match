@@ -1,6 +1,8 @@
 // تطبيع النص العربي ومطابقته بتسامح مع الأخطاء الإملائية.
 // MIT License
 
+import 'dart:math' show max, min;
+
 import 'translit.dart';
 
 final _diac = RegExp('[ؐ-ًؚ-ٰٟۖ-ۜ۟-۪ۨ-ۭ]');
@@ -220,30 +222,57 @@ final Set<String> _conf = {
 };
 bool areConfusable(String a, String b) => _conf.contains(a + b);
 
-/// مسافة ليفنشتاين. confusable: الحرف الشبيه ونسيان الهمزة = نص خطأ. names: أي اختلاف ثاني = 10
+/// مسافة ليفنشتاين: عدد التعديلات بين نصين.
+///
+/// confusable: الحرف الشبيه، ونسيان الهمزة، وتكرار الحرف (جددة) = نص خطأ، وتبديل مكان حرفين جنب بعض (الرايض) = خطأ واحد.
+/// names: أي حرف زايد أو ناقص أو مختلف (غير الشبيه والهمزة) = 10.
 double distance(String a0, String b0,
-    {bool confusable = false, bool names = false}) {
-  final weighted = names || confusable;
+        {bool confusable = false, bool names = false}) =>
+    _editDistance(a0, b0, names, names || confusable, double.infinity);
+
+// limit: إذا المسافة أكيد بتتعدّاه نوقف بدري ونرجّع infinity
+double _editDistance(
+    String a0, String b0, bool names, bool weighted, double limit) {
   final hard = names ? 10.0 : 1.0;
+  // أخطاء الكتابة السريعة: حرف مكرر، أو حرفين متبادلين. الأسماء ما نتساهل فيها
+  final typing = weighted && !names;
   final a = a0.runes.map(String.fromCharCode).toList(),
       b = b0.runes.map(String.fromCharCode).toList();
-  double w(String c) => weighted && c == 'ء' ? 0.5 : hard;
-  double sub(String x, String y) =>
-      x == y ? 0 : (weighted && _conf.contains(x + y) ? 0.5 : hard);
-  if (a.isEmpty || b.isEmpty) return [...a, ...b].fold(0.0, (t, c) => t + w(c));
-  var prev = List<double>.filled(b.length + 1, 0);
-  for (var j = 1; j <= b.length; j++) {
-    prev[j] = prev[j - 1] + w(b[j - 1]);
+  // تكلفة زيادة أو نقص الحرف: الهمزة ناس كثير ما يكتبونها (سما = سماء)
+  List<double> costs(List<String> s) => [
+        for (var i = 0; i < s.length; i++)
+          (weighted && s[i] == 'ء') || (typing && i > 0 && s[i] == s[i - 1])
+              ? 0.5
+              : hard
+      ];
+  final wa = costs(a), wb = costs(b);
+  var before = <double>[], prev = <double>[0], low = 0.0;
+  for (final w in wb) {
+    prev.add(prev.last + w);
   }
   for (var i = 1; i <= a.length; i++) {
-    final cur = List<double>.filled(b.length + 1, 0);
-    cur[0] = prev[0] + w(a[i - 1]);
+    final x = a[i - 1], w = wa[i - 1];
+    final cur = <double>[prev[0] + w];
+    var rowMin = cur[0];
     for (var j = 1; j <= b.length; j++) {
-      final x = prev[j] + w(a[i - 1]),
-          y = cur[j - 1] + w(b[j - 1]),
-          z = prev[j - 1] + sub(a[i - 1], b[j - 1]);
-      cur[j] = x < y ? (x < z ? x : z) : (y < z ? y : z);
+      final y = b[j - 1];
+      var d = prev[j - 1] +
+          (x == y ? 0 : (weighted && _conf.contains(x + y) ? 0.5 : hard));
+      d = min(d, min(prev[j] + w, cur[j - 1] + wb[j - 1]));
+      if (typing &&
+          i > 1 &&
+          j > 1 &&
+          x != y &&
+          x == b[j - 2] &&
+          y == a[i - 2]) {
+        d = min(d, before[j - 2] + 1);
+      }
+      cur.add(d);
+      rowMin = min(rowMin, d);
     }
+    if (rowMin > limit && low > limit) return double.infinity;
+    low = rowMin;
+    before = prev;
     prev = cur;
   }
   return prev[b.length];
@@ -268,43 +297,53 @@ double defaultTolerance(int len) => len <= 3
         : 2;
 int _coreLen(String x) =>
     x.replaceAllMapped(RegExp(r'(^| )ال(?=\S{2})'), (m) => m[1]!).length;
-double _limitFor(Tolerance tol, String a, String b) {
+// loose: في البحث نمشي على الكلمة الأطول، عشان "قال" تلقى "قيال"
+double _limitFor(Tolerance tol, String a, String b, bool loose) {
   final la = _coreLen(a), lb = _coreLen(b);
-  final lim = tol(la) < tol(lb) ? tol(la) : tol(lb);
-  return lim == 0 && (la < lb ? la : lb) >= 3 ? 0.5 : lim;
+  final lim = loose ? max(tol(la), tol(lb)) : min(tol(la), tol(lb));
+  return lim == 0 && min(la, lb) >= 3 ? 0.5 : lim;
 }
 
 String _compact(String x) => x
     .replaceAll(' ', '')
     .replaceAllMapped(RegExp('(عبد|ابو|ابي|ام)ال'), (m) => m[1]!);
 
-double _scorePair(
-    String n, List<String> toks, String m, Tolerance tol, bool names) {
-  if (n == m) return 0;
+// الدرجة، وهل العنصر يغطي جزء صغير من الإجابة: "الأمير سلطان" من "مطار الأمير سلطان بن عبدالعزيز"
+(double, bool) _scorePair(String n, List<String> toks, String m, Tolerance tol,
+    bool names, bool isSearch) {
+  if (n == m) return (0, false);
   final nc = _compact(n), mc = _compact(m);
-  if (nc == mc) return 0;
-  if (!names && m.length >= 4 && n.contains(m)) return 1;
-  if (names && m.length >= 3 && ' $n '.contains(' $m ')) return 1;
-  if (m.length >= 3 && toks.contains(m)) return 1;
-  if (n.length >= 4 && ' $m '.contains(' $n ')) return 2;
-  double dist(String x, String y) =>
-      names ? distance(x, y, names: true) : distance(x, y, confusable: true);
-  double lim(String x, String y) => names
-      ? ((_coreLen(x) < _coreLen(y) ? _coreLen(x) : _coreLen(y)) <= 6 ? 0.5 : 1)
-      : _limitFor(tol, x, y);
-  var best = double.infinity;
-  if (nc.length >= 3 && mc.length >= 3) {
-    final d = dist(nc, mc);
-    if (d <= lim(nc, mc)) best = 3 + d;
+  if (nc == mc) return (0, false);
+  final part = mc.length < nc.length * 0.6;
+  if (!names && m.length >= 4 && n.contains(m)) return (1, part);
+  if (names && m.length >= 3 && ' $n '.contains(' $m ')) return (1, part);
+  if (m.length >= 3 && toks.contains(m)) return (1, part);
+  if (n.length >= 4 && ' $m '.contains(' $n ')) return (2, false);
+  double near(String x, String y, bool loose) {
+    final lim = names
+        ? (min(_coreLen(x), _coreLen(y)) <= 6 ? 0.5 : 1.0)
+        : _limitFor(tol, x, y, loose);
+    if ((x.length - y.length).abs() * 0.5 > lim) return double.infinity;
+    final d = _editDistance(x, y, names, true, lim);
+    return d <= lim ? 3 + d : double.infinity;
   }
+
+  var best = double.infinity, bestPart = false;
+  if (nc.length >= 3 && mc.length >= 3) best = near(nc, mc, isSearch);
   for (final t in toks) {
-    if (t.length >= 3 && m.length >= 3 && t != n) {
-      final d = dist(t, m);
-      if (d <= lim(t, m) && 3 + d < best) best = 3 + d;
+    if (m.length >= 3 && t != n) {
+      final d = near(t, m, false);
+      if (d < best) {
+        best = d;
+        bestPart = part;
+      }
     }
   }
-  return best;
+  return (best, bestPart);
 }
+
+// ترتيب النتائج: اللي يغطي جزء صغير من الإجابة ينزل تحت اللي يطابقها كاملة مع خطأ إملائي
+const _partPenalty = 4.5;
 
 final _prefix = RegExp(r'(^|\s)(?:[وفبك]ال|لل)(?=\S{3,})');
 final _prefix1 = RegExp(r'(^|\s)[وبلف](?=\S{3,})');
@@ -388,34 +427,52 @@ double _translitScore(String q, List<String> names) {
   return best;
 }
 
-(double, String?) _score(List<_Var> vs, Candidate c, String query,
+// نتيجة العنصر: الدرجة، و rank اللي نرتّب عليه، و gap فرق الطول
+class _Hit {
+  final int index, gap;
+  final double score, rank;
+  final String? via;
+  _Hit(this.index, this.score, this.rank, this.via, this.gap);
+}
+
+List<_Hit> _hits(List<_Var> vs, List<Candidate> candidates, String query,
     Tolerance tol, bool names, bool isSearch) {
-  var best = double.infinity;
-  String? via;
-  for (final k in _keys(c)) {
-    for (final v in vs) {
-      var d = _scorePair(v.n, v.toks, k, tol, names);
-      if (isSearch &&
-          d == double.infinity &&
-          v.n.isNotEmpty &&
-          k.startsWith(v.n)) {
-        d = 2; // بداية الكلمة تكفي في البحث
-      }
-      d += v.penalty;
-      if (d < best) {
-        best = d;
-        via = v.via;
+  final length = vs[vs.length > 1 && vs[1].via == null ? 1 : 0].n.length;
+  final hits = <_Hit>[];
+  for (var i = 0; i < candidates.length; i++) {
+    final keys = _keys(candidates[i]);
+    var best = double.infinity, bestRank = double.infinity;
+    String? via;
+    for (final k in keys) {
+      for (final v in vs) {
+        var (d, part) = _scorePair(v.n, v.toks, k, tol, names, isSearch);
+        if (isSearch &&
+            d == double.infinity &&
+            v.n.isNotEmpty &&
+            k.startsWith(v.n)) {
+          d = 2; // بداية الكلمة تكفي في البحث
+        }
+        d += v.penalty;
+        final rank = d + (part ? _partPenalty : 0);
+        if (rank < bestRank) {
+          best = d;
+          bestRank = rank;
+          via = v.via;
+        }
       }
     }
-  }
-  if (names) {
-    final t = _translitScore(query, c.names);
-    if (t < best) {
-      best = t;
-      via = 'transliteration';
+    if (names) {
+      final t = _translitScore(query, candidates[i].names);
+      if (t < bestRank) {
+        best = bestRank = t;
+        via = 'transliteration';
+      }
     }
+    if (best == double.infinity) continue;
+    final gap = keys.map((k) => (k.length - length).abs()).reduce(min);
+    hits.add(_Hit(i, best, bestRank, via, gap));
   }
-  return (best, via);
+  return hits;
 }
 
 /// يدوّر على أقرب عنصر للإجابة من قائمة. يرجّع null إذا ما فيه شي قريب أو فيه تعادل.
@@ -437,24 +494,16 @@ Match? findBest(String query, List<Candidate> candidates,
   final n = vs[0].n;
   if (n.runes.length < 2) return null;
   final generic = ignoreAlone.map(_na).contains(n);
-  int? best;
-  var bd = double.infinity, tie = false;
-  String? via;
-  for (var i = 0; i < candidates.length; i++) {
-    final (cd, cv) = _score(vs, candidates[i], query, tolerance, names, false);
-    if (cd < bd) {
-      bd = cd;
-      best = i;
-      via = cv;
-      tie = false;
-    } else if (cd == bd && best != null && cd < double.infinity) {
-      tie = true;
+  final hits = _hits(vs, candidates, query, tolerance, names, false);
+  if (hits.isEmpty) return null;
+  final best = hits.reduce((a, b) => b.rank < a.rank ? b : a);
+  if (best.score > 0) {
+    if (generic) return null;
+    if (!allowTies && hits.any((h) => h != best && h.score == best.score)) {
+      return null;
     }
   }
-  if (bd == double.infinity || best == null) return null;
-  if (generic && bd > 0) return null;
-  if (bd > 0 && tie && !allowTies) return null;
-  return Match(candidates[best].value, best, bd, via);
+  return Match(candidates[best.index].value, best.index, best.score, best.via);
 }
 
 /// يدوّر على أقرب نص من قائمة نصوص
@@ -489,18 +538,17 @@ List<Match> search(String query, List<Candidate> candidates,
       keyboard: keyboard,
       names: names);
   if (vs[0].n.isEmpty) return [];
-  final out = <Match>[];
-  for (var i = 0; i < candidates.length; i++) {
-    final (best, via) =
-        _score(vs, candidates[i], query, tolerance, names, true);
-    if (best < double.infinity) {
-      out.add(Match(candidates[i].value, i, best, via));
-    }
-  }
-  out.sort((a, b) => a.score != b.score
-      ? a.score.compareTo(b.score)
-      : a.index.compareTo(b.index));
-  return limit == null ? out : out.take(limit).toList();
+  final hits = _hits(vs, candidates, query, tolerance, names, true);
+  // عند التساوي: الأقرب في الطول
+  hits.sort((a, b) => a.rank != b.rank
+      ? a.rank.compareTo(b.rank)
+      : a.gap != b.gap
+          ? a.gap.compareTo(b.gap)
+          : a.index.compareTo(b.index));
+  return [
+    for (final h in limit == null ? hits : hits.take(limit))
+      Match(candidates[h.index].value, h.index, h.score, h.via)
+  ];
 }
 
 /// نفس search بس على قائمة نصوص

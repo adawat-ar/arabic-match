@@ -10,7 +10,7 @@ People write the same Arabic word in many ways: with or without hamza, with taa 
 
 - **Spelling variants:** hamza forms, taa marbuta, alef maqsura, diacritics, tatweel, and Arabic or Persian digits
 - **Typos:** the number of allowed mistakes grows with the length of the word, and short words must match closely
-- **Easily confused letters:** pairs such as `ض` and `ظ` count as half a mistake
+- **Easily confused letters:** pairs such as `ض` and `ظ`, or a letter typed twice, count as half a mistake
 - **Wrong keyboard layout:** `hgvdhq` is recognized as `الرياض`
 - **People's names:** a strict mode that accepts spelling differences but rejects similar names
 - **Arabic and English names:** `Mohammed`, `Muhammad` and `Mo7amed` all match `محمد`
@@ -82,7 +82,7 @@ isMatch('Mo7amed', 'محمد', names: true); // true
 isMatch('Hassan', 'حسين', names: true); // false
 ```
 
-Some Latin spellings are ambiguous. `Nasser`, for example, can stand for more than one Arabic name, and the package accepts each of them.
+Some Latin spellings are ambiguous. `Rashid`, for example, can be `راشد` or `رشيد`, and the package accepts both. When a match has real consequences, such as a patient record, have a person confirm it.
 
 ### Highlight the match
 
