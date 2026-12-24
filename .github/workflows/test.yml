@@ -38,3 +38,32 @@ jobs:
       - run: dart pub get
       - run: dart analyze --fatal-infos
       - run: dart test
+
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.9', '3.11', '3.13']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: نسخة بايثون لازم تطلع نفس نتائج جافاسكربت
+        working-directory: python
+        run: PYTHONPATH=src python -m unittest discover -s tests
+
+  php:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.1', '8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring
+      - name: نسخة PHP لازم تطلع نفس نتائج جافاسكربت
+        run: php php/tests/parity.php
+      - run: composer validate --strict

@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "arabic-match"
+dynamic = ["version"]
+description = "Arabic text normalization and fuzzy matching: spelling variants, typos, wrong keyboard layout, and Arabic/English names (Mohammed = محمد)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Saad Alshamrani" }]
+requires-python = ">=3.9"
+dependencies = []
+keywords = ["arabic", "normalization", "fuzzy-matching", "search", "name-matching", "transliteration", "arabizi", "tashkeel", "nlp"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Natural Language :: Arabic",
+  "Programming Language :: Python :: 3",
+  "Topic :: Text Processing :: Linguistic",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://adawat-ar.github.io/arabic-match/"
+Repository = "https://github.com/adawat-ar/arabic-match"
+Issues = "https://github.com/adawat-ar/arabic-match/issues"
+
+[tool.hatch.version]
+path = "src/arabic_match/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "LICENSE"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.mypy]
+packages = ["arabic_match"]
+mypy_path = "src"

@@ -1,0 +1,25 @@
+name: إصدار PHP
+
+# Packagist ياخذ الإصدارات من وسوم Git. لما يتغيّر رقم VERSION في نسخة PHP على main ينسوى الوسم لحاله
+on:
+  push:
+    branches: [main]
+    paths: ['php/src/**', 'composer.json', '.github/workflows/publish-php.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: php php/tests/parity.php
+      - run: |
+          V="v$(sed -n "s/.*const VERSION = '\(.*\)';.*/\1/p" php/src/ArabicMatch.php)"
+          if git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then
+            echo "الإصدار $V موجود من قبل"
+          else
+            git tag "$V" && git push origin "$V"
+          fi
