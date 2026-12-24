@@ -40,7 +40,7 @@ jobs:
       - run: dart test
 
   python:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # بايثون 3.9 مو متوفرة في الأحدث
     strategy:
       matrix:
         python: ['3.9', '3.11', '3.13']
