@@ -138,39 +138,43 @@ final class Transliteration
                 $units[$i]['del'] = 0.3;   // Dawood = داود
             }
             $units[$i]['strongU'] = $sound($u) === 'u' && $closing && $i > 1;   // Masoud ≠ مسعد
-            $units[$i]['weakE'] = $u === 'e' && $closing && $earlier === 'a';   // كسرة مو ياء: Salem ≠ سليم
+            $units[$i]['weakE'] = $u === 'e' && $closing && $earlier === 'a' && $before !== 'a';   // كسرة مو ياء: Salem ≠ سليم. إلا إذا لصقت فيها: Ismael = إسماعيل
         }
 
         return $units;
     }
 
-    /** @return list<array{ch: string, kind: string, del: float}> */
+    /** @return list<array{ch: string, kind: string, del: float, servant: bool}> */
     private static function arabicUnits(string $s): array
     {
         $s = (string) preg_replace('/[\x{0610}-\x{061A}\x{064B}-\x{065F}\x{0670}\x{06D6}-\x{06ED}\x{0640}]/u', '', $s);
         $words = preg_split('/[^\x{0621}-\x{064A}]+/u', $s, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $out = [];
+        $previous = '';
         foreach ($words as $word) {
             $chars = mb_str_split($word, 1, 'UTF-8');
             $start = 0;
+            $servant = false;   // أسماء "عبد": Abdou Khalik = عبد الخالق ، وما فيها لبس بين Hakem وحكيم
             // "ال" التعريف، حتى داخل الأسماء المركّبة: عبدالرحمن ، أبوبكر
             if (preg_match('/^(عبد|ابو|أبو|ابي|أبي|ام|أم)?ال.{2,}$/u', $word, $m)) {
                 $start = mb_strlen($m[1] ?? '', 'UTF-8');
+                $servant = (($m[1] ?? '') ?: $previous) === 'عبد';
                 for ($i = 0; $i < $start; $i++) {
                     $out[] = self::unit($chars[$i], $out === [], false);
                 }
-                $out[] = ['ch' => 'ا', 'kind' => 'artAlif', 'del' => 0.0];   // Abdurrahman ، Abd Rahman
-                $out[] = ['ch' => 'ل', 'kind' => 'artLam', 'del' => 0.0];
+                $out[] = ['ch' => 'ا', 'kind' => 'artAlif', 'del' => 0.0, 'servant' => $servant];   // Abdurrahman ، Abd Rahman
+                $out[] = ['ch' => 'ل', 'kind' => 'artLam', 'del' => 0.0, 'servant' => $servant];
                 $start += 2;
             }
             for ($i = $start, $n = count($chars); $i < $n; $i++) {
-                $out[] = self::unit($chars[$i], $i === $start, $i === $n - 1, $start > 0);
+                $out[] = ['servant' => $servant] + self::unit($chars[$i], $i === $start, $i === $n - 1, $start > 0);
             }
             // حرف علة لاتيني واحد يغطي الحرفين: Adel = عادل ، Isa = عيسى. بس Ali ≠ عالي
             $second = $chars[$start + 1] ?? '';
             if (in_array($chars[$start], ['ع', 'ء', 'أ', 'إ', 'آ'], true) && in_array($second, ['ا', 'و', 'ي'], true) && !($second === 'ا' && $chars[$n - 1] === 'ي')) {
                 $out[count($out) - ($n - $start)]['del'] = 0.3;
             }
+            $previous = $word;
         }
         // الحرف المكرر يصير واحد (الله ، محمّد بعد حذف الشدة)
         $units = [];
@@ -183,32 +187,32 @@ final class Transliteration
         // لام "ال" تختفي قبل الحروف الشمسية بس: Abdurrahman ، Ash-Shehri. أما Ahmed ≠ الحميد
         foreach ($units as $i => $u) {
             if ($u['kind'] === 'artLam') {
-                $units[$i]['del'] = isset($units[$i + 1]) && str_contains(self::SUN, $units[$i + 1]['ch']) ? 0.0 : 1.0;
+                $units[$i]['del'] = $u['servant'] || (isset($units[$i + 1]) && str_contains(self::SUN, $units[$i + 1]['ch'])) ? 0.0 : 1.0;
             }
         }
 
         return $units;
     }
 
-    /** @return array{ch: string, kind: string, del: float} */
+    /** @return array{ch: string, kind: string, del: float, servant: bool} */
     private static function unit(string $ch, bool $first, bool $last, bool $afterAl = false): array
     {
         if (isset(self::GLOTTAL[$ch]) || ($ch === 'ا' && $first && !$afterAl)) {
-            return ['ch' => $ch, 'kind' => 'glottal', 'del' => $first ? 0.7 : 0.3];   // علي ≠ عالي ، بس Ismail = إسماعيل
+            return ['ch' => $ch, 'kind' => 'glottal', 'del' => $first ? 0.7 : 0.3, 'servant' => false];   // علي ≠ عالي ، بس Ismail = إسماعيل
         }
         if (isset(self::LONG_AR[$ch])) {
-            return ['ch' => $ch, 'kind' => 'long', 'del' => 1.0];
+            return ['ch' => $ch, 'kind' => 'long', 'del' => 1.0, 'servant' => false];
         }
         if ($ch === 'ة') {
-            return ['ch' => $ch, 'kind' => 'ta', 'del' => 1.0];
+            return ['ch' => $ch, 'kind' => 'ta', 'del' => 1.0, 'servant' => false];
         }
 
-        return ['ch' => $ch, 'kind' => 'cons', 'del' => $ch === 'ه' && $last ? 0.5 : 1.0];
+        return ['ch' => $ch, 'kind' => 'cons', 'del' => $ch === 'ه' && $last ? 0.5 : 1.0, 'servant' => false];
     }
 
     /**
      * @param array{u: string, kind: string, del: float, strongU: bool, weakE: bool} $l
-     * @param array{ch: string, kind: string, del: float}                            $a
+     * @param array{ch: string, kind: string, del: float, servant: bool}                            $a
      */
     private static function sub(array $l, array $a): float
     {
@@ -226,15 +230,16 @@ final class Transliteration
         return match ($a['kind']) {
             'glottal' => $l['strongU'] && $a['ch'] !== 'ؤ' ? 0.7 : 0.0,
             'artAlif' => 0.0,
-            'long' => $a['ch'] === 'ي' && $l['weakE'] ? 0.7 : (self::LONG_AR[$a['ch']] === $v ? 0.0 : 1.0),
+            'long' => $a['ch'] === 'ي' && $l['weakE'] && !$a['servant'] ? 0.7 : (self::LONG_AR[$a['ch']] === $v ? 0.0 : 1.0),
             'ta' => $v === 'a' || $l['u'] === 'e' ? 0.0 : 1.0,
-            default => 1.0,
+            // الهاء في آخر الكلمة: Fatima = فاطمه ، Abdulla = عبدالله
+            default => $a['ch'] === 'ه' && $a['del'] === 0.5 && ($v === 'a' || $l['u'] === 'e') ? 0.0 : 1.0,
         };
     }
 
     /**
      * @param list<array{u: string, kind: string, del: float, strongU: bool, weakE: bool}> $latin
-     * @param list<array{ch: string, kind: string, del: float}>                            $arabic
+     * @param list<array{ch: string, kind: string, del: float, servant: bool}>                            $arabic
      */
     private static function align(array $latin, array $arabic): float
     {

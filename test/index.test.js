@@ -361,6 +361,8 @@ Badr Ash-Shammari|بدر الشمري,Ziyad Al Johani|زياد الجهني,Isa 
 Hamzah Yahya Asiri|حمزة يحيى عسيري,Tariq Al Subaie|طارق السبيعي,Mariam Al Anazi|مريم العنزي,
 Saud Al Faisal|سعود الفيصل,Majed Al Enazi|ماجد العنزي,Reem Abdullah|ريم عبدالله,Wael Al Juhani|وائل الجهني,
 Hussain Al Yami|حسين اليامي`);
+SAME.push(['Fatima', 'فاطمه'], ['Noura', 'نوره'], ['Abdulla', 'عبدالله'], ['Abdalla', 'عبد الله'], ['Ismael', 'إسماعيل'], ['Saed', 'سعيد'], ['Abdou Khalik', 'عبد الخالق'], ['Abdoukhalik', 'عبدالخالق'], ['Abdul Hakem', 'عبد الحكيم'], ['Abdou Hafiz Ali', 'عبدالحفيظ علي']);
+
 const OTHER = pairs(`Ahmed|الحميد,Mahmud|محمد,Mahmoud|محمد,Ziyad|زيد,Al Hai|العلي,Mohammed|محمود,Hassan|حسين,Hussein|حسن,
 Munir|منيرة,Ali|عالي,Saad|سعيد,Khalid|خلود,Omar|عامر,Sami|سامية,Hamad|حمود,Hamoud|حمد,Fahad|فهيد,Saad|سعود,
 Saud|سعد,Nasser|منصور,Salem|سليم,Saleem|سالم,Rashed|رشود,Majed|مجدي,Ahmed|حامد,Ahmed|محمد,Hamid|أحمد,

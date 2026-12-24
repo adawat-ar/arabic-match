@@ -640,8 +640,8 @@ function markWritten(units) {
     }
     // "ou" في آخر مقطع ما تقابل "ع": Masoud ≠ مسعد
     if (v === 'u' && i === lastV && i === end - 1 && i > 1) x.strongU = true;
-    // "e" بعد "a" كسرة مو ياء: Salem ≠ سليم
-    if (x.u === 'e' && i === lastV && i === end - 1 && beforeV !== undefined && units[beforeV].u === 'a') x.weakE = true;
+    // "e" بعد "a" كسرة مو ياء: Salem ≠ سليم. إلا إذا لصقت فيها: Ismael = إسماعيل
+    if (x.u === 'e' && i === lastV && i === end - 1 && beforeV !== undefined && beforeV < i - 1 && units[beforeV].u === 'a') x.weakE = true;
     // Dawood = داود: الواو وحدة بالعربي
     if (x.u === 'w' && units[i + 1] && VOWEL_OF[units[i + 1].u] === 'u') x.weakW = true;
   });
@@ -652,17 +652,19 @@ function markWritten(units) {
 function arabicUnits(s) {
   const words = String(s).replace(DIAC, '').replace(/[^ء-ي\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
   const out = [];
-  words.forEach(w => {
+  words.forEach((w, wi) => {
     // "ال" التعريف، حتى داخل الأسماء المركّبة: عبدالرحمن ، أبوبكر
     const m = /^(عبد|ابو|أبو|ابي|أبي|ام|أم)?(ال)(.{2,})$/.exec(w);
+    // أسماء "عبد": Abdou Khalik = عبد الخالق ، وما فيها لبس بين Hakem وحكيم
+    const servant = !!m && (m[1] === 'عبد' || (!m[1] && words[wi - 1] === 'عبد'));
     let start = 0;
     if (m && w.length > 3) {
       if (m[1]) for (const ch of m[1]) out.push(unitOf(ch, out.length === 0));
-      out.push({ ar: 'ا', kind: 'artAlif' }, { ar: 'ل', kind: 'artLam' });
+      out.push({ ar: 'ا', kind: 'artAlif' }, { ar: 'ل', kind: 'artLam', servant });
       start = (m[1] || '').length + 2;
     }
     const stem = [...w].slice(start);
-    stem.forEach((ch, i) => out.push(unitOf(ch, i === 0, i === stem.length - 1, start > 0)));
+    stem.forEach((ch, i) => out.push({ ...unitOf(ch, i === 0, i === stem.length - 1, start > 0), servant }));
     // حرف علة لاتيني واحد يغطي الحرفين: Adel = عادل ، Isa = عيسى. بس Ali ≠ عالي
     if (/^[عءأإآ]/.test(stem.join('')) && 'اوي'.includes(stem[1] || '-') && !(stem[1] === 'ا' && stem[stem.length - 1] === 'ي')) {
       out[out.length - stem.length].covered = true;
@@ -698,7 +700,7 @@ const SUN = 'تثدذرزسشصضطظلن';
 function delA(a, next) {
   if (a.kind === 'artAlif') return 0;
   // لام "ال" تختفي قبل الحروف الشمسية بس: Abdurrahman ، Ash-Shehri. أما Ahmed ≠ الحميد
-  if (a.kind === 'artLam') return next && SUN.includes(next.ar) ? 0 : 1;
+  if (a.kind === 'artLam') return a.servant || (next && SUN.includes(next.ar)) ? 0 : 1;
   if (a.covered) return 0.3;
   if (a.kind === 'glottal') return a.first ? 0.7 : 0.3;   // علي ≠ عالي ، بس Ismail = إسماعيل
   if (a.soft) return 0.5;
@@ -715,7 +717,8 @@ function sub(l, a) {
     const v = VOWEL_OF[l.u];
     if (a.kind === 'glottal') return l.strongU && a.ar !== 'ؤ' ? 0.7 : 0;
     if (a.kind === 'artAlif') return 0;
-    if (a.kind === 'long' && a.v === 'i' && l.weakE) return 0.7;
+    if (a.soft) return v === 'a' || l.u === 'e' ? 0 : 1;   // Fatima = فاطمه ، Abdulla = عبدالله
+    if (a.kind === 'long' && a.v === 'i' && l.weakE && !a.servant) return 0.7;
     if (a.kind === 'long') return a.v === v || (a.v === 'u' && l.u === 'o') ? 0 : 1;
     if (a.kind === 'ta') return v === 'a' || l.u === 'e' ? 0 : 1;
     return 1;

@@ -94,7 +94,7 @@ class _L {
   /// "ou" في آخر الكلمة ما تقابل "ع": Masoud ≠ مسعد
   final bool strongU;
 
-  /// "e" بعد "a" كسرة مو ياء: Salem ≠ سليم
+  /// "e" بعد "a" كسرة مو ياء: Salem ≠ سليم. إلا إذا لصقت فيها: Ismael = إسماعيل
   final bool weakE;
   const _L(this.u, this.kind,
       {this.fromLong = false,
@@ -106,9 +106,18 @@ class _L {
 class _A {
   final String ar, kind;
   final String? v;
+
+  /// أسماء "عبد": Abdou Khalik = عبد الخالق ، وما فيها لبس بين Hakem وحكيم
+  final bool servant;
   final bool first, soft, covered;
   const _A(this.ar, this.kind,
-      {this.v, this.first = false, this.soft = false, this.covered = false});
+      {this.v,
+      this.first = false,
+      this.soft = false,
+      this.covered = false,
+      this.servant = false});
+  _A inServant(bool value) => _A(ar, kind,
+      v: v, first: first, soft: soft, covered: covered, servant: value);
 }
 
 // split: نقرأ "ai" حرفين (Ismail) ، apart: نقرأ "sh" حرفين (Ishaq = إسحاق)
@@ -210,7 +219,7 @@ List<_L> _markWritten(List<_L> units) {
         fromLong: x.fromLong,
         drop: drop,
         strongU: isU && closing && i > 1,
-        weakE: u == 'e' && closing && earlier == 'a'));
+        weakE: u == 'e' && closing && earlier == 'a' && before != 'a'));
   }
   return out;
 }
@@ -239,15 +248,18 @@ List<_A> _arabicUnits(String s) {
       .split(RegExp(r'\s+'))
       .where((w) => w.isNotEmpty);
   final out = <_A>[];
+  var previous = '';
   for (final w in words) {
     final m = _art.firstMatch(w);
     var start = 0;
+    final servant = m != null && (m[1] ?? previous) == 'عبد';
+    previous = w;
     if (m != null && w.length > 3) {
       for (final ch in (m[1] ?? '').split('')) {
         out.add(_unitOf(ch, out.isEmpty));
       }
       out.add(const _A('ا', 'artAlif'));
-      out.add(const _A('ل', 'artLam'));
+      out.add(_A('ل', 'artLam', servant: servant));
       start = (m[1] ?? '').length + 2;
     }
     final arr = w.split('').sublist(start);
@@ -258,9 +270,10 @@ List<_A> _arabicUnits(String s) {
         !(arr[1] == 'ا' && arr.last == 'ي');
     for (var i = 0; i < arr.length; i++) {
       out.add(_unitOf(arr[i], i == 0,
-          last: i == arr.length - 1,
-          afterAl: start > 0,
-          covered: covered && i == 0));
+              last: i == arr.length - 1,
+              afterAl: start > 0,
+              covered: covered && i == 0)
+          .inServant(servant));
     }
   }
   // الحرف المكرر يصير واحد (الله، محمّد بعد حذف الشدة)
@@ -278,7 +291,9 @@ List<_A> _arabicUnits(String s) {
 double _delA(_A a, _A? next) {
   if (a.kind == 'artAlif') return 0;
   // لام "ال" تختفي قبل الحروف الشمسية بس: Abdurrahman ، Ash-Shehri. أما Ahmed ≠ الحميد
-  if (a.kind == 'artLam') return next != null && _sun.contains(next.ar) ? 0 : 1;
+  if (a.kind == 'artLam') {
+    return a.servant || (next != null && _sun.contains(next.ar)) ? 0 : 1;
+  }
   if (a.covered) return 0.3;
   if (a.kind == 'glottal') return a.first ? 0.7 : 0.3;
   if (a.soft) return 0.5;
@@ -292,7 +307,9 @@ double _sub(_L l, _A a) {
     final v = _vowelOf[l.u];
     if (a.kind == 'glottal') return l.strongU && a.ar != 'ؤ' ? 0.7 : 0;
     if (a.kind == 'artAlif') return 0;
-    if (a.kind == 'long' && a.v == 'i' && l.weakE) return 0.7;
+    // Fatima = فاطمه ، Abdulla = عبدالله
+    if (a.soft) return v == 'a' || l.u == 'e' ? 0 : 1;
+    if (a.kind == 'long' && a.v == 'i' && l.weakE && !a.servant) return 0.7;
     if (a.kind == 'long') return a.v == v || (a.v == 'u' && l.u == 'o') ? 0 : 1;
     if (a.kind == 'ta') return v == 'a' || l.u == 'e' ? 0 : 1;
     return 1;

@@ -52,6 +52,7 @@ class _Arabic(NamedTuple):
     first: bool = False
     soft: bool = False
     covered: bool = False
+    servant: bool = False
 
 
 def _latin_units(s: str, split: bool, apart: bool) -> List[_Latin]:
@@ -124,7 +125,8 @@ def _mark_written(units: List[_Latin]) -> List[_Latin]:
             x._replace(
                 written=written,
                 strong_u=v == "u" and closing and i > 1,  # Masoud ≠ مسعد
-                weak_e=x.u == "e" and closing and earlier == "a",  # كسرة مو ياء: Salem ≠ سليم
+                # كسرة مو ياء: Salem ≠ سليم. إلا إذا لصقت في "a": Ismael = إسماعيل
+                weak_e=x.u == "e" and closing and earlier == "a" and before != "a",
                 weak_w=x.u == "w" and i < end and _VOWEL_OF.get(units[i + 1].u) == "u",  # Dawood = داود
                 last_h=x.u == "h" and i == end,  # Fatimah
             )
@@ -148,23 +150,28 @@ def _unit(ch: str, first: bool, last: bool = False, after_al: bool = False) -> _
 
 def _arabic_units(s: str) -> List[_Arabic]:
     out: List[_Arabic] = []
+    previous = ""
     for word in _NOT_ARABIC.sub(" ", _DIAC.sub("", s)).split():
         # "ال" التعريف، حتى داخل الأسماء المركّبة: عبدالرحمن ، أبوبكر
         m = _COMPOUND.fullmatch(word)
         start = 0
+        # أسماء "عبد": Abdou Khalik = عبد الخالق ، وما فيها لبس بين Hakem وحكيم
+        servant = False
         if m:
             head = m.group(1) or ""
+            servant = (head or previous) == "عبد"
             for ch in head:
                 out.append(_unit(ch, not out))
-            out += [_Arabic("ا", "artAlif"), _Arabic("ل", "artLam")]
+            out += [_Arabic("ا", "artAlif"), _Arabic("ل", "artLam", servant=servant)]
             start = len(head) + 2
         for i in range(start, len(word)):
-            out.append(_unit(word[i], i == start, i == len(word) - 1, start > 0))
+            out.append(_unit(word[i], i == start, i == len(word) - 1, start > 0)._replace(servant=servant))
         # حرف علة لاتيني واحد يغطي الحرفين: Adel = عادل ، Isa = عيسى. بس Ali ≠ عالي
         second = word[start + 1 : start + 2]
         if word[start] in "عءأإآ" and second and second in "اوي" and not (second == "ا" and word[-1] == "ي"):
             first = len(out) - (len(word) - start)
             out[first] = out[first]._replace(covered=True)
+        previous = word
     # الحرف المكرر يصير واحد (الله ، محمّد بعد حذف الشدة)
     return [
         u
@@ -192,7 +199,7 @@ def _del_arabic(x: _Arabic, following: str) -> float:
         return 0
     if x.kind == "artLam":
         # لام "ال" تختفي قبل الحروف الشمسية بس: Abdurrahman ، Ash-Shehri. أما Ahmed ≠ الحميد
-        return 0 if following and following in _SUN else 1
+        return 0 if x.servant or (following and following in _SUN) else 1
     if x.covered:
         return 0.3
     if x.kind == "glottal":
@@ -212,10 +219,10 @@ def _sub(x: _Latin, a: _Arabic) -> float:
         if a.kind == "artAlif":
             return 0
         if a.kind == "long":
-            if a.vowel == "i" and x.weak_e:
+            if a.vowel == "i" and x.weak_e and not a.servant:
                 return 0.7
             return 0 if a.vowel == v else 1
-        if a.kind == "ta":
+        if a.kind == "ta" or a.soft:  # Fatima = فاطمه ، Abdulla = عبدالله
             return 0 if v == "a" or x.u == "e" else 1
     return 1
 
