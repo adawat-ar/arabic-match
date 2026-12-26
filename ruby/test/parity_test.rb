@@ -85,6 +85,7 @@ class ParityTest < Minitest::Test
     assert_nil A.find_best(nil, ["الرياض"])
     refute A.match?("abc\xFF", "الرياض")
     assert_equal "احمد", A.normalize("أحمد".encode("UTF-16LE"))
+    assert_equal "احمد", A.normalize("أحمد".b)
     assert_raises(ArgumentError) { A.match?("a", "b", nams: true) }
     assert_raises(ArgumentError) { A.normalize("a", alif: false) }
   end

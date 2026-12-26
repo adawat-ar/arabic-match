@@ -250,7 +250,7 @@ enum Names {
             }
             swap(&prev, &cur)
         }
-        return (prev[arabic.count] * 10 + 0.5).rounded(.down) / 10
+        return Double(Int(prev[arabic.count] * 10 + 0.5)) / 10 // بدون rounded عشان ما نحتاج Foundation على لينكس
     }
 }
 

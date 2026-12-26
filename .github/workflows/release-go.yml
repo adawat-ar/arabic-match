@@ -1,0 +1,30 @@
+name: إصدار Go
+
+# Go ياخذ الإصدارات من وسوم Git مثل go/v0.7.1. لما يتغيّر رقم الإصدار في package.json على main ينسوى الوسم لحاله
+on:
+  push:
+    branches: [main]
+    paths: ['package.json', 'go/**', '.github/workflows/release-go.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - run: go test ./...
+        working-directory: go
+      - run: |
+          V="go/v$(node -p "require('./package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then
+            echo "الإصدار $V موجود من قبل"
+          else
+            git tag "$V" && git push origin "$V"
+          fi

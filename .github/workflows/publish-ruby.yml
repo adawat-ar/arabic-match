@@ -1,0 +1,41 @@
+name: النشر على RubyGems
+
+# ينشر لحاله لما يتغيّر رقم الإصدار في ruby/lib/arabic_match/version.rb على main
+on:
+  push:
+    branches: [main]
+    paths: ['ruby/**', '.github/workflows/publish-ruby.yml']
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # النشر الموثوق (Trusted Publishing) بدون مفاتيح
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+      - run: ruby ruby/test/parity_test.rb
+      - name: هل الإصدار منشور من قبل؟
+        id: check
+        run: |
+          V=$(ruby -r./ruby/lib/arabic_match/version -e 'print ArabicMatch::VERSION')
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://rubygems.org/api/v2/rubygems/arabic-match/versions/$V.json")
+          case "$CODE" in
+            200) echo "الإصدار $V منشور من قبل" ;;
+            404) echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "RubyGems ما رد (رمز $CODE)"; exit 1 ;;
+          esac
+      - if: steps.check.outputs.publish == 'true'
+        id: login
+        uses: rubygems/configure-rubygems-credentials@v2.2.0
+        continue-on-error: true
+      - if: steps.check.outputs.publish == 'true' && steps.login.outcome != 'success'
+        run: echo "::warning::RubyGems ما قبل الدخول. لازم يتسجل المشروع هناك كناشر موثوق (Trusted Publisher)"
+      - if: steps.login.outcome == 'success'
+        working-directory: ruby
+        run: gem build arabic-match.gemspec && gem push arabic-match-*.gem

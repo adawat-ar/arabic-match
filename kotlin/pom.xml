@@ -6,7 +6,7 @@
 
   <groupId>com.adawat-ar</groupId>
   <artifactId>arabic-match</artifactId>
-  <version>0.7.0</version>
+  <version>0.7.1</version>
 
   <name>arabic-match</name>
   <description>Arabic text normalization, fuzzy matching and search, for Kotlin, Java and Android.</description>
@@ -19,7 +19,7 @@
   </licenses>
   <developers>
     <developer>
-      <name>Adawat</name>
+      <name>Saad Alshamrani</name>
       <url>https://adawat-ar.com</url>
     </developer>
   </developers>
@@ -84,6 +84,7 @@
         <configuration>
           <args>
             <arg>-Xexplicit-api=strict</arg>
+            <arg>-Xjdk-release=1.8</arg>
           </args>
         </configuration>
         <executions>

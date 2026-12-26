@@ -5,7 +5,7 @@ require_relative "lib/arabic_match/version"
 Gem::Specification.new do |spec|
   spec.name = "arabic-match"
   spec.version = ArabicMatch::VERSION
-  spec.authors = ["Adawat"]
+  spec.authors = ["Saad Alshamrani"]
   spec.summary = "Arabic text normalization, fuzzy matching and search."
   spec.description = "Match Arabic text whatever way it was written: hamza, diacritics, spelling mistakes, " \
                      "the wrong keyboard layout, and names in Latin letters."

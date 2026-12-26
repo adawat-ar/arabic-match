@@ -42,6 +42,8 @@ module ArabicMatch
 
     def text(value)
       s = value.to_s
+      # نص من ملف أو شبكة ما انحدد ترميزه
+      s = s.dup.force_encoding(Encoding::UTF_8) if [Encoding::BINARY, Encoding::US_ASCII].include?(s.encoding)
       s = s.encode(Encoding::UTF_8, invalid: :replace, undef: :replace) unless s.encoding == Encoding::UTF_8
       s.valid_encoding? ? s : s.scrub
     end

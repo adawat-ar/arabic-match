@@ -1,0 +1,53 @@
+name: النشر على crates.io
+
+# ينشر لحاله لما يتغيّر رقم الإصدار في rust/Cargo.toml على main.
+# أول إصدار يحتاج مفتاح مؤقت (CARGO_REGISTRY_TOKEN)، وبعده النشر الموثوق بدون مفاتيح
+on:
+  push:
+    branches: [main]
+    paths: ['rust/**', '.github/workflows/publish-rust.yml']
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: cargo test
+        working-directory: rust
+      - name: كيف ننشر؟
+        id: check
+        env:
+          TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml)
+          CODE=$(curl -s -o index.txt -w '%{http_code}' https://index.crates.io/ar/ab/arabic-match)
+          if [ "$CODE" = 200 ] && grep -q "\"vers\":\"$V\"" index.txt; then
+            echo "الإصدار $V منشور من قبل"
+          elif [ "$CODE" = 200 ]; then
+            echo "how=trusted" >> "$GITHUB_OUTPUT"
+          elif [ "$CODE" != 404 ]; then
+            echo "crates.io ما رد (رمز $CODE)" && exit 1
+          elif [ -n "$TOKEN" ]; then
+            echo "how=token" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::أول نشر يحتاج CARGO_REGISTRY_TOKEN في أسرار المشروع"
+          fi
+          rm -f index.txt
+      - if: steps.check.outputs.how == 'token'
+        run: cargo publish
+        working-directory: rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+      - if: steps.check.outputs.how == 'trusted'
+        uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - if: steps.check.outputs.how == 'trusted'
+        run: cargo publish
+        working-directory: rust
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

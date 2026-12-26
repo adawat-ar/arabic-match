@@ -81,3 +81,82 @@ jobs:
           dotnet-version: '8.0.x'
       - name: نسخة C# لازم تطلع نفس نتائج جافاسكربت
         run: dotnet run -c Release --project csharp/tests -p:LibTfm=${{ matrix.lib }} -- dart/test/vectors.json
+
+  go:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        go: ['1.21', 'stable']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: نسخة Go لازم تطلع نفس نتائج جافاسكربت
+        working-directory: go
+        run: go vet ./... && go test ./...
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: نسخة Rust لازم تطلع نفس نتائج جافاسكربت
+        working-directory: rust
+        run: cargo test
+
+  swift:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        swift: ['5.10', '6.1']
+    container: swift:${{ matrix.swift }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: نسخة Swift لازم تطلع نفس نتائج جافاسكربت
+        run: swift test
+
+  kotlin:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java: ['11', '21']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: نسخة كوتلن وجافا لازم تطلع نفس نتائج جافاسكربت
+        working-directory: kotlin
+        run: mvn -B -ntp test
+
+  ruby:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ruby: ['2.7', '3.4']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: نسخة روبي لازم تطلع نفس نتائج جافاسكربت
+        run: ruby ruby/test/parity_test.rb
+
+  postgresql:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        postgres: ['13', '17']
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: نسخة PostgreSQL لازم تطلع نفس نتائج جافاسكربت
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -v vectors=dart/test/vectors.json -f sql/arabic_match.sql -f sql/tests/parity.sql
