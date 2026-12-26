@@ -9,3 +9,8 @@ python/dist/
 /vendor/
 bin/
 obj/
+.build/
+target/
+Package.resolved
+*.gem
+*.asc
