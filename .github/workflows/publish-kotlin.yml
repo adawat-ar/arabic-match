@@ -1,0 +1,48 @@
+name: النشر على Maven Central
+
+# ينشر لحاله لما يتغيّر رقم الإصدار في kotlin/pom.xml على main
+on:
+  push:
+    branches: [main]
+    paths: ['kotlin/**', '.github/workflows/publish-kotlin.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+      MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+      MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+      MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          server-id: central
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+      - run: mvn -B -ntp test
+        working-directory: kotlin
+      - name: هل الإصدار منشور من قبل؟
+        id: check
+        run: |
+          V=$(sed -n '/<artifactId>arabic-match</{n;s/.*<version>\(.*\)<\/version>.*/\1/p;}' kotlin/pom.xml)
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://repo1.maven.org/maven2/com/adawat-ar/arabic-match/$V/arabic-match-$V.pom")
+          if [ "$CODE" = 200 ]; then
+            echo "الإصدار $V منشور من قبل"
+          elif [ "$CODE" != 404 ]; then
+            echo "Maven Central ما رد (رمز $CODE)" && exit 1
+          elif [ -z "$MAVEN_USERNAME" ] || [ -z "$MAVEN_GPG_KEY" ]; then
+            echo "::warning::النشر يحتاج مفاتيح Maven Central في أسرار المشروع"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check.outputs.publish == 'true'
+        run: mvn -B -ntp deploy -Prelease -DskipTests
+        working-directory: kotlin

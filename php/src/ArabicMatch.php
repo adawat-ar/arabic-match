@@ -12,7 +12,7 @@ namespace AdawatAr\ArabicMatch;
  */
 final class ArabicMatch
 {
-    public const VERSION = '0.7.0';
+    public const VERSION = '0.7.1';
 
     /**
      * يطبّع النص العربي عشان تصير الكتابات المختلفة لنفس الكلمة متساوية.

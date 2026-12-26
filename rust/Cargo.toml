@@ -1,0 +1,20 @@
+[package]
+name = "arabic-match"
+version = "0.7.1"
+edition = "2021"
+rust-version = "1.70"
+authors = ["Saad Alshamrani"]
+description = "Arabic text normalization and fuzzy matching: spelling variants, typos, wrong keyboard layout, and Arabic/English names (Mohammed = محمد)"
+license = "MIT"
+readme = "README.md"
+homepage = "https://adawat-ar.github.io/arabic-match/"
+repository = "https://github.com/adawat-ar/arabic-match"
+keywords = ["arabic", "fuzzy", "search", "normalization", "transliteration"]
+categories = ["text-processing", "localization", "internationalization"]
+exclude = ["tests"]
+
+[dependencies]
+unicode-general-category = "1"
+
+[dev-dependencies]
+serde_json = "1"

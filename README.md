@@ -11,7 +11,7 @@
 - بدون أي مكتبات خارجية، وحجمها صغير
 - تشتغل في المتصفح وفي Node.js
 - فيها أنواع TypeScript
-- ولها نسخ بنفس النتائج: [**Dart و Flutter**](dart/) و[**Python**](python/) و[**PHP**](php/) و[**C#**](csharp/)
+- ولها نسخ بنفس النتائج: [**Dart و Flutter**](dart/) و[**Python**](python/) و[**PHP**](php/) و[**C#**](csharp/) و[**Kotlin و Java**](kotlin/) و[**Swift**](swift/) و[**Go**](go/) و[**Rust**](rust/) و[**Ruby**](ruby/) و[**PostgreSQL**](sql/)
 
 **[جرّبها مباشرة في المتصفح](https://adawat-ar.github.io/arabic-match/)**
 
@@ -48,6 +48,17 @@ composer require adawat-ar/arabic-match
 ```bash
 dotnet add package ArabicMatch
 ```
+
+وبقية اللغات:
+
+| اللغة | التثبيت |
+|---|---|
+| [Kotlin و Java و Android](kotlin/) | `implementation("com.adawat-ar:arabic-match:0.7.1")` |
+| [Swift (آيفون وماك)](swift/) | من Xcode أضف الرابط `https://github.com/adawat-ar/arabic-match` |
+| [Go](go/) | `go get github.com/adawat-ar/arabic-match/go` |
+| [Rust](rust/) | `cargo add arabic-match` |
+| [Ruby](ruby/) | `bundle add arabic-match` |
+| [PostgreSQL و Supabase](sql/) | شغّل ملف [arabic_match.sql](sql/arabic_match.sql) مرة وحدة |
 
 ## الاستخدام
 

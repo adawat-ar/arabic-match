@@ -1,16 +1,23 @@
 # الملفات اللي ما تحتاجها نسخة PHP لما تنزل من Composer
+/.gitattributes export-ignore
 /.github export-ignore
+/.gitignore export-ignore
+/Package.swift export-ignore
 /csharp export-ignore
 /dart export-ignore
 /demo export-ignore
 /dist export-ignore
 /docs export-ignore
+/go export-ignore
+/index.d.ts export-ignore
+/kotlin export-ignore
+/package.json export-ignore
 /php/tests export-ignore
 /python export-ignore
+/ruby export-ignore
+/rust export-ignore
 /scripts export-ignore
+/sql export-ignore
 /src export-ignore
+/swift export-ignore
 /test export-ignore
-/index.d.ts export-ignore
-/package.json export-ignore
-/.gitattributes export-ignore
-/.gitignore export-ignore

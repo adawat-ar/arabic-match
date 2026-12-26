@@ -1,3 +1,7 @@
+## 0.7.1
+
+- No code changes. The library is now also available for Kotlin, Java, Swift, Go, Rust, Ruby and PostgreSQL.
+
 ## 0.7.0
 
 - Search finds more typos: swapped letters (`الرايض`), doubled letters (`جددة`) and a missing letter in short words.
