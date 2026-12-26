@@ -27,12 +27,18 @@ jobs:
           CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://rubygems.org/api/v2/rubygems/arabic-match/versions/$V.json")
           case "$CODE" in
             200) echo "الإصدار $V منشور من قبل" ;;
-            404) echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            404)
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+              # أول نشر للمكتبة: RubyGems يطلب رقم الحساب اللي بيملكها
+              NEW=$(curl -s -o /dev/null -w '%{http_code}' https://rubygems.org/api/v1/gems/arabic-match.json)
+              if [ "$NEW" = 404 ]; then echo "owner=259845" >> "$GITHUB_OUTPUT"; fi ;;
             *) echo "RubyGems ما رد (رمز $CODE)"; exit 1 ;;
           esac
       - if: steps.check.outputs.publish == 'true'
         id: login
         uses: rubygems/configure-rubygems-credentials@v2.2.0
+        with:
+          owner: ${{ steps.check.outputs.owner }}
         continue-on-error: true
       - if: steps.check.outputs.publish == 'true' && steps.login.outcome != 'success'
         run: echo "::warning::RubyGems ما قبل الدخول. لازم يتسجل المشروع هناك كناشر موثوق (Trusted Publisher)"
