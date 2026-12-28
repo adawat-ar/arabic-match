@@ -1,7 +1,7 @@
 {
   "name": "arabic-match",
-  "version": "0.7.1",
-  "description": "تطبيع النص العربي ومطابقته بتسامح مع الأخطاء الإملائية — Arabic text normalization and fuzzy matching",
+  "version": "0.7.2",
+  "description": "Arabic text normalization and fuzzy matching: search and compare Arabic the way people type it. تطبيع النص العربي ومطابقته بتسامح مع الأخطاء الإملائية",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./src/index.js",

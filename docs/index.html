@@ -50,7 +50,9 @@
   .why p { margin:0; color:var(--mute); font-size:15px; }
   .links { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
   .links a { font-size:14px; color:var(--ink); text-decoration:none; border:1px solid var(--line); background:var(--card); border-radius:999px; padding:5px 14px; }
-  .links a:hover { border-color:var(--acc); color:var(--acc); }
+  .links button { font: inherit; font-size:14px; color:var(--ink); border:1px solid var(--acc); background:none; border-radius:999px; padding:5px 14px; cursor:pointer; }
+  html[dir=ltr] header h1 { text-align:left; }
+  .links a:hover, .links button:hover { border-color:var(--acc); color:var(--acc); }
   footer { margin-top:40px; color:var(--mute); font-size:14px; text-align:center; }
   footer a { color: var(--acc); }
 </style>
@@ -61,7 +63,7 @@
     <h1>arabic-match</h1>
     <p>مكتبة مفتوحة المصدر تخلي برنامجك يفهم إن "أحمد" و"احمد" و"أحْمَد" نفس الكلمة.</p>
     <div class="install"><code>npm install arabic-match</code><button id="copy">نسخ</button></div>
-    <div class="links"><a href="https://github.com/adawat-ar/arabic-match">الكود على GitHub</a><a href="https://www.npmjs.com/package/arabic-match">المكتبة على npm</a><a href="https://github.com/adawat-ar/arabic-match#readme">طريقة الاستخدام</a></div>
+    <div class="links"><a href="https://github.com/adawat-ar/arabic-match">الكود على GitHub</a><a href="https://www.npmjs.com/package/arabic-match">المكتبة على npm</a><a href="https://github.com/adawat-ar/arabic-match#readme">طريقة الاستخدام</a><button id="lang" lang="en">English</button></div>
   </header>
 
   <div class="tabs" role="tablist">
@@ -75,15 +77,15 @@
 
   <section class="card" id="norm">
     <label for="ntext">اكتب أو الصق نص</label>
-    <textarea id="ntext">قَالَ مُصْطَفَى: إنّ المـــدرسة الجديدة في مدينة جدّة افتُتحت عام ٢٠٢٦!</textarea>
+    <textarea dir="auto" id="ntext">قَالَ مُصْطَفَى: إنّ المـــدرسة الجديدة في مدينة جدّة افتُتحت عام ٢٠٢٦!</textarea>
     <div class="opts" id="nopts"></div>
-    <div class="out" id="nout"></div>
+    <div class="out" dir="auto" id="nout"></div>
   </section>
 
   <section class="card" id="match" hidden>
     <div class="row">
-      <div><label for="ma">الإجابة</label><input type="text" id="ma" value="السعوديه"></div>
-      <div><label for="mb">الكلمة الصحيحة</label><input type="text" id="mb" value="المملكة العربية السعودية"></div>
+      <div><label for="ma">الإجابة</label><input type="text" dir="auto" id="ma" value="السعوديه"></div>
+      <div><label for="mb">الكلمة الصحيحة</label><input type="text" dir="auto" id="mb" value="المملكة العربية السعودية"></div>
     </div>
     <div class="opts"><label><input type="checkbox" id="mnames">وضع الأسماء (يرفض محمد / محمود)</label></div>
     <div class="verdict" id="mout"></div>
@@ -106,8 +108,8 @@
 
   <section class="card" id="search" hidden>
     <div class="row">
-      <div><label for="sq">ابحث</label><input type="text" id="sq" value="الدمّام"></div>
-      <div><label for="slist">القائمة (عنصر في كل سطر)</label><textarea id="slist">الرياض
+      <div><label for="sq">ابحث</label><input type="text" dir="auto" id="sq" value="الدمّام"></div>
+      <div><label for="slist">القائمة (عنصر في كل سطر)</label><textarea dir="auto" id="slist">الرياض
 جدة
 مكة المكرمة
 المدينة المنورة
@@ -131,10 +133,10 @@
 
   <section class="card" id="hl" hidden>
     <div class="row">
-      <div><label for="hlq">ابحث بدون تشكيل</label><input type="text" id="hlq" value="القلم"></div>
-      <div><label for="hlt">النص</label><textarea id="hlt">الخَيْلُ وَاللّيْلُ وَالبَيْداءُ تَعرِفُني ... وَالسّيفُ وَالرّمحُ والقرْطاسُ وَالقَلَمُ</textarea></div>
+      <div><label for="hlq">ابحث بدون تشكيل</label><input type="text" dir="auto" id="hlq" value="القلم"></div>
+      <div><label for="hlt">النص</label><textarea dir="auto" id="hlt">الخَيْلُ وَاللّيْلُ وَالبَيْداءُ تَعرِفُني ... وَالسّيفُ وَالرّمحُ والقرْطاسُ وَالقَلَمُ</textarea></div>
     </div>
-    <div class="out hl" id="hlout"></div>
+    <div class="out hl" dir="auto" id="hlout"></div>
     <div class="examples">أمثلة:
       <button data-hl="الليل">الليل</button>
       <button data-hl="السيف والرمح">السيف والرمح</button>
@@ -145,8 +147,8 @@
 
   <section class="card" id="kb" hidden>
     <label for="kbin">اكتب وأنت ناسي تحوّل اللغة</label>
-    <input type="text" id="kbin" value="hgsghl ugd;l">
-    <div class="out" id="kbout"></div>
+    <input type="text" dir="auto" id="kbin" value="hgsghl ugd;l">
+    <div class="out" dir="auto" id="kbout"></div>
     <div class="examples">أمثلة:
       <button data-kb="hgvdhq">hgvdhq</button>
       <button data-kb="lvpfh">lvpfh</button>
@@ -157,10 +159,10 @@
 
   <section class="card" id="dg" hidden>
     <label for="dgin">اكتب أرقام بأي شكل</label>
-    <input type="text" id="dgin" value="السعر 3.5 ريال، والعدد 1,250 حبة، عام ٢٠٢٦">
+    <input type="text" dir="auto" id="dgin" value="السعر 3.5 ريال، والعدد 1,250 حبة، عام ٢٠٢٦">
     <div class="opts"><label><input type="checkbox" id="dgsep" checked>تحويل الفواصل (٣٫٥ و ١٬٢٥٠)</label></div>
-    <label style="margin-top:14px">بالأرقام العربية</label><div class="out" id="dgar" style="margin-top:0"></div>
-    <label style="margin-top:14px">بالأرقام الغربية</label><div class="out" id="dgen" style="margin-top:0"></div>
+    <label style="margin-top:14px">بالأرقام العربية</label><div class="out" dir="auto" id="dgar" style="margin-top:0"></div>
+    <label style="margin-top:14px">بالأرقام الغربية</label><div class="out" dir="auto" id="dgen" style="margin-top:0"></div>
   </section>
 
   <section class="why">
@@ -842,6 +844,95 @@ const ArabicMatch = { normalize, removeDiacritics, removeTatweel, normalizeDigit
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// اللغة: نفس الصفحة بالعربي أو بالإنجليزي (?en)
+const EN = {
+  "arabic-match — جرّب تطبيع النص العربي ومطابقته": "arabic-match: try Arabic text normalization and matching",
+  "مكتبة مفتوحة المصدر تخلي برنامجك يفهم إن \"أحمد\" و\"احمد\" و\"أحْمَد\" نفس الكلمة.": "An open-source library that lets your app understand that أحمد, احمد and أحْمَد are the same word.",
+  "نسخ": "Copy",
+  "تم": "Copied",
+  "الكود على GitHub": "Code on GitHub",
+  "المكتبة على npm": "Package on npm",
+  "طريقة الاستخدام": "How to use it",
+  "التطبيع": "Normalize",
+  "المطابقة": "Match",
+  "البحث": "Search",
+  "التظليل": "Highlight",
+  "الكيبورد الغلط": "Wrong keyboard",
+  "الأرقام": "Digits",
+  "اكتب أو الصق نص": "Type or paste Arabic text",
+  "الإجابة": "Typed text",
+  "الكلمة الصحيحة": "Correct word",
+  "وضع الأسماء (يرفض محمد / محمود)": "Names mode (rejects محمد / محمود)",
+  "أمثلة:": "Examples:",
+  "محمد / محمود (أسماء)": "محمد / محمود (names)",
+  "اسامه / أسامة (أسماء)": "اسامه / أسامة (names)",
+  "Mohammed / محمد (أسماء)": "Mohammed / محمد (names)",
+  "Hassan / حسين (أسماء)": "Hassan / حسين (names)",
+  "ابحث": "Search for",
+  "القائمة (عنصر في كل سطر)": "List (one item per line)",
+  "ابحث بدون تشكيل": "Search without diacritics",
+  "النص": "Text",
+  "اكتب وأنت ناسي تحوّل اللغة": "Type with the wrong keyboard layout",
+  "اكتب أرقام بأي شكل": "Type digits in any form",
+  "تحويل الفواصل (٣٫٥ و ١٬٢٥٠)": "Convert separators (٣٫٥ and ١٬٢٥٠)",
+  "بالأرقام العربية": "In Arabic digits",
+  "بالأرقام الغربية": "In Western digits",
+  "الهمزات والتاء المربوطة": "Hamza and ta marbuta",
+  "أ إ آ تصير ا، وة تصير ه، وى تصير ي، عشان الناس تكتب بطرق مختلفة.": "أ إ آ become ا, ة becomes ه and ى becomes ي, because people type them differently.",
+  "التشكيل والتطويل": "Diacritics and tatweel",
+  "يشيل الحركات والشدّة والتطويل اللي تخرب البحث.": "Removes the vowel marks, shadda and stretching that break search.",
+  "الأخطاء الإملائية": "Typos",
+  "يقبل حرف أو حرفين غلط في الكلمات الطويلة، ويرفض الغلط في الكلمات القصيرة.": "Accepts one or two wrong letters in long words and none in short ones.",
+  "الأرقام العربية": "Arabic digits",
+  "٢٠٢٦ و۲۰۲۶ و2026 كلها نفس الرقم.": "٢٠٢٦, ۲۰۲۶ and 2026 are the same number.",
+  "hgvdhq يفهمها \"الرياض\"، وثةشهم يفهمها \"email\".": "It reads hgvdhq as الرياض, and ثةشهم as email.",
+  "الحروف المتشابهة": "Letters people mix up",
+  "ض وظ، وذ وز، وث وس تنحسب نص خطأ، عشان \"ظابط\" تطابق \"ضابط\".": "ض/ظ, ذ/ز and ث/س count as half an error, so ظابط matches ضابط.",
+  "الأسماء المركّبة": "Compound names",
+  "عبدالله وعبد الله، وأبو محمد وابومحمد، نفس الاسم.": "عبدالله and عبد الله are the same name, and so are أبو محمد and ابومحمد.",
+  "الحروف قبل \"ال\"": "Letters before ال",
+  "بالرياض والرياض وللمدرسة تلقى الكلمة الأصلية.": "بالرياض, والرياض and للمدرسة find the original word.",
+  "تبحث بدون تشكيل، وتتظلل الكلمة في النص الأصلي بتشكيلها.": "Search without diacritics, and the word is marked in the original text with its diacritics.",
+  "مفتوح المصدر برخصة MIT ·": "Open source under the MIT license ·",
+  "اقتراح أو بلاغ عن خطأ": "Suggest or report a problem",
+  "حذف التشكيل": "Remove diacritics",
+  "حذف التطويل": "Remove tatweel",
+  "توحيد الهمزات (أ إ آ ← ا)": "Unify hamza (أ إ آ to ا)",
+  "ة ← ه": "ة to ه",
+  "ى ← ي": "ى to ي",
+  "الأرقام للإنجليزي (٢ ← 2)": "Western digits (٢ to 2)",
+  "الأرقام للعربي (2 ← ٢)": "Arabic digits (2 to ٢)",
+  "حذف الرموز": "Remove symbols",
+  "حذف \"ال\"": "Remove the article ال",
+  "الكيبورد كان على اللغة الغلط": "Typed with the wrong keyboard layout",
+  "بعد حذف الحرف اللي قبل \"ال\"": "After removing the letter before ال",
+  "نفس الاسم بالحروف اللاتينية": "The same name in Latin letters",
+  "تطابق كامل بعد التطبيع": "Identical after normalizing",
+  "الكلمة موجودة داخل الإجابة": "The word is inside the typed text",
+  "الإجابة جزء من الكلمة": "The typed text is part of the word",
+  "مع حرف متشابه": "With a mixed-up letter",
+  "مع أخطاء إملائية بسيطة": "With small typos",
+  "متطابقة": "Match",
+  "غير متطابقة": "No match",
+  "التشابه": "similarity",
+  "تطابق كامل": "Identical",
+  "جزئي": "Partial",
+  "تقريبي": "Close",
+  "ما فيه نتائج": "No results"
+};
+let en = location.search === '?en';
+const t = s => en && EN[s] || s;
+const texts = [];
+function speak() {
+  document.documentElement.lang = en ? 'en' : 'ar'; document.documentElement.dir = en ? 'ltr' : 'rtl';
+  for (const [node, ar] of texts) node.data = node.data.replace(node.data.trim(), t(ar));
+  $('lang').textContent = en ? 'العربية' : 'English'; $('lang').lang = en ? 'ar' : 'en';
+}
+function collect() {
+  const walk = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) { const s = walk.currentNode.data.trim(); if (EN[s] && walk.currentNode.parentNode.tagName !== 'SCRIPT') texts.push([walk.currentNode, s]); }
+}
+
 // التبويبات
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
@@ -877,17 +968,17 @@ function runMatch() {
   const sim = Math.round(ArabicMatch.similarity(a, b) * 100);
   const why = !r ? '' : r.via === 'keyboard' ? 'الكيبورد كان على اللغة الغلط' : r.via === 'prefix' ? 'بعد حذف الحرف اللي قبل "ال"' : r.via === 'transliteration' ? 'نفس الاسم بالحروف اللاتينية' : r.exact ? 'تطابق كامل بعد التطبيع' : r.score === 1 ? 'الكلمة موجودة داخل الإجابة' : r.score === 2 ? 'الإجابة جزء من الكلمة' : (r.score - 3 === 0.5 ? 'مع حرف متشابه' : 'مع أخطاء إملائية بسيطة');
   $('mout').className = 'verdict ' + (r ? 'ok' : 'no');
-  $('mout').innerHTML = `<span>${r ? 'متطابقة' : 'غير متطابقة'}</span><small>${esc(why)}${r && r.via ? '' : (why ? ' · ' : '') + 'التشابه ' + sim + '%'}</small>`;
+  $('mout').innerHTML = `<span>${t(r ? 'متطابقة' : 'غير متطابقة')}</span><small>${esc(t(why))}${r && r.via ? '' : (why ? ' · ' : '') + t('التشابه') + ' ' + sim + '%'}</small>`;
 }
 $('ma').oninput = runMatch; $('mb').oninput = runMatch; $('mnames').onchange = runMatch;
 document.querySelectorAll('.examples button[data-a]').forEach(b => b.onclick = () => { $('ma').value = b.dataset.a; $('mb').value = b.dataset.b; $('mnames').checked = !!b.dataset.names; runMatch(); });
-runMatch();
+collect(); speak(); runMatch();
 
 // البحث
 function runSearch() {
   const list = $('slist').value.split('\n').map(s => s.trim()).filter(Boolean);
   const r = ArabicMatch.search($('sq').value, list, { limit: 8 });
-  $('sout').innerHTML = r.length ? r.map(x => `<li>${esc(x.value)}<span>${x.score === 0 ? 'تطابق كامل' : x.score <= 2 ? 'جزئي' : 'تقريبي'}</span></li>`).join('') : '<li class="empty">ما فيه نتائج</li>';
+  $('sout').innerHTML = r.length ? r.map(x => `<li>${esc(x.value)}<span>${t(x.score === 0 ? 'تطابق كامل' : x.score <= 2 ? 'جزئي' : 'تقريبي')}</span></li>`).join('') : `<li class="empty">${t('ما فيه نتائج')}</li>`;
 }
 $('sq').oninput = runSearch; $('slist').oninput = runSearch; runSearch();
 
@@ -910,7 +1001,9 @@ function runDg() {
 }
 $('dgin').oninput = runDg; $('dgsep').onchange = runDg; runDg();
 
-$('copy').onclick = () => { try { navigator.clipboard.writeText('npm install arabic-match'); $('copy').textContent = 'تم'; setTimeout(() => $('copy').textContent = 'نسخ', 1200); } catch (e) {} };
+$('lang').onclick = () => { en = !en; history.replaceState(null, '', en ? '?en' : location.pathname); speak(); runMatch(); runSearch(); };
+
+$('copy').onclick = () => { try { navigator.clipboard.writeText('npm install arabic-match'); $('copy').textContent = t('تم'); setTimeout(() => $('copy').textContent = t('نسخ'), 1200); } catch (e) {} };
 </script>
 </body>
 </html>

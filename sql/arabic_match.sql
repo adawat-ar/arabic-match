@@ -12,7 +12,7 @@ CREATE SCHEMA IF NOT EXISTS arabic;
 GRANT USAGE ON SCHEMA arabic TO PUBLIC;
 
 CREATE OR REPLACE FUNCTION arabic.version() RETURNS text
-LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT '0.7.1' $$;
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT '0.7.2' $$;
 
 -- ───────────────────────────── التطبيع ─────────────────────────────
 

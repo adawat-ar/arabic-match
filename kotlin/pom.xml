@@ -6,7 +6,7 @@
 
   <groupId>com.adawat-ar</groupId>
   <artifactId>arabic-match</artifactId>
-  <version>0.7.1</version>
+  <version>0.7.2</version>
 
   <name>arabic-match</name>
   <description>Arabic text normalization, fuzzy matching and search, for Kotlin, Java and Android.</description>

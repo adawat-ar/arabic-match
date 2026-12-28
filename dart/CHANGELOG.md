@@ -1,3 +1,7 @@
+## 0.7.2
+
+- No code changes. The main guide and the demo page are now in English and Arabic.
+
 ## 0.7.1
 
 - No code changes. The library is now also available for Kotlin, Java, Swift, Go, Rust, Ruby and PostgreSQL.

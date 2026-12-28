@@ -13,7 +13,7 @@ https://github.com/adawat-ar/arabic-match
 أو في `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/adawat-ar/arabic-match", from: "0.7.1")
+.package(url: "https://github.com/adawat-ar/arabic-match", from: "0.7.2")
 ```
 
 ومعها في الـ target: `.product(name: "ArabicMatch", package: "arabic-match")`.
