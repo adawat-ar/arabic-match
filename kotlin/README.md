@@ -5,14 +5,14 @@ Arabic text normalization and fuzzy matching for Kotlin, Java and Android, with 
 تخلي تطبيقك يفهم إن «أحمد» و«احمد» و«أحْمَد» نفس الكلمة، وتقبل الأخطاء الإملائية في البحث ومطابقة الأسماء. تشتغل على Java 8 وأحدث.
 
 ```kotlin
-implementation("com.adawat-ar:arabic-match:0.7.1") // Gradle
+implementation("com.adawat-ar:arabic-match:0.7.2") // Gradle
 ```
 
 ```xml
 <dependency>
   <groupId>com.adawat-ar</groupId>
   <artifactId>arabic-match</artifactId>
-  <version>0.7.1</version>
+  <version>0.7.2</version>
 </dependency>
 ```
 
